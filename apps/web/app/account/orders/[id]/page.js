@@ -213,7 +213,14 @@ export default function OrderDetailsPage({ params: paramsPromise }) {
 
   if (loading) {
     return (
-      <DashboardLayout title="Order details" eyebrow="Tracking">
+      <DashboardLayout
+        title={
+          <>
+            Order <span className="title-knewave-accent">details</span>
+          </>
+        }
+        eyebrow="Tracking"
+      >
         <div className="flex justify-center py-20">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
         </div>
@@ -223,7 +230,14 @@ export default function OrderDetailsPage({ params: paramsPromise }) {
 
   if (!order) {
     return (
-      <DashboardLayout title="Order details" eyebrow="Tracking">
+      <DashboardLayout
+        title={
+          <>
+            Order <span className="title-knewave-accent">details</span>
+          </>
+        }
+        eyebrow="Tracking"
+      >
         <div className="rounded-xl border border-dashed border-gray-200 px-6 py-16 text-center">
           <InfoIcon className="mx-auto mb-4 h-10 w-10 text-gray-300" />
           <p className="mb-6 text-sm text-gray-500">Order not found.</p>
@@ -244,7 +258,14 @@ export default function OrderDetailsPage({ params: paramsPromise }) {
 
   return (
     <DashboardLayout
-      title={`Order ${formatOrderNumber(order, 8) || ""}`.trim()}
+      title={
+        <>
+          Order{" "}
+          <span className="title-knewave-accent">
+            {formatOrderNumber(order, 8) || "details"}
+          </span>
+        </>
+      }
       eyebrow={`Placed ${new Date(order.createdAt).toLocaleDateString("en-IN", {
         day: "numeric",
         month: "short",

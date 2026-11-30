@@ -63,7 +63,14 @@ export default function DashboardOverview() {
   const shippingAddressText = formatShippingAddress(shippingAddress);
 
   return (
-    <DashboardLayout title={`Welcome, ${firstName}`} eyebrow="Your account">
+    <DashboardLayout
+      title={
+        <>
+          Welcome, <span className="title-knewave-accent">{firstName}</span>
+        </>
+      }
+      eyebrow="Your account"
+    >
       <div className="mb-8 grid grid-cols-2 gap-2 sm:gap-4">
         {[
           { label: "Total orders", value: stats.totalOrders },
@@ -107,7 +114,7 @@ export default function DashboardOverview() {
               <p className="text-sm text-gray-500">No orders placed yet</p>
               <Link
                 href="/collections/all"
-                className="mt-5 inline-flex h-10 items-center justify-center rounded-md bg-[#222222] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition-colors hover:bg-black"
+                className="mt-5 inline-flex h-10 items-center justify-center rounded-lg bg-[#DF1721] px-6 text-sm font-medium text-white transition-colors hover:bg-[#B5121B]"
               >
                 Shop the collection
               </Link>
@@ -164,7 +171,7 @@ export default function DashboardOverview() {
               <p className="text-sm text-gray-500">No address saved yet.</p>
               <Link
                 href="/account/addresses"
-                className="mt-4 inline-flex h-10 items-center rounded-md border border-gray-300 bg-white px-5 text-[13px] font-medium text-gray-900 transition-colors hover:border-gray-900"
+                className="mt-4 inline-flex h-10 items-center justify-center rounded-lg bg-[#DF1721] px-5 text-sm font-medium text-white transition-colors hover:bg-[#B5121B]"
               >
                 Add address
               </Link>

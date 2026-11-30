@@ -26,7 +26,14 @@ export default function MyOrdersPage() {
   }, []);
 
   return (
-    <DashboardLayout title="My Orders" eyebrow="Order history">
+    <DashboardLayout
+      title={
+        <>
+          My <span className="title-knewave-accent">Orders</span>
+        </>
+      }
+      eyebrow="Order history"
+    >
       {loading ? (
         <div className="flex justify-center py-20">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gray-900" />
@@ -40,7 +47,7 @@ export default function MyOrdersPage() {
           </p>
           <Link
             href="/collections/all"
-            className="mt-6 inline-flex h-10 items-center justify-center rounded-md bg-[#222222] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition-colors hover:bg-black"
+            className="mt-6 inline-flex h-10 items-center justify-center rounded-lg bg-[#DF1721] px-6 text-sm font-medium text-white transition-colors hover:bg-[#B5121B]"
           >
             Start shopping
           </Link>

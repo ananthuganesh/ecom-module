@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Loader2, MapPin, Plus, Trash2 } from "@/components/icons";
+import { Loader2, MapPin, Trash2 } from "@/components/icons";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { useAuthStore } from "@/store/useAuthStore";
 import { authService } from "@/api";
@@ -153,7 +153,14 @@ export default function AddressesPage() {
   };
 
   return (
-    <DashboardLayout title="Saved Addresses" eyebrow="Delivery">
+    <DashboardLayout
+      title={
+        <>
+          Saved <span className="title-knewave-accent">Addresses</span>
+        </>
+      }
+      eyebrow="Delivery"
+    >
       <div className="mb-4 flex justify-end">
         <button
           type="button"
@@ -161,9 +168,12 @@ export default function AddressesPage() {
             setShowForm((v) => !v);
             setError("");
           }}
-          className="inline-flex h-10 items-center gap-2 rounded-md bg-[#222222] px-4 text-xs font-bold tracking-[0.14em] text-white uppercase transition-colors hover:bg-black"
+          className={`inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium transition-colors ${
+            showForm
+              ? "border border-gray-200 bg-white text-gray-800 hover:bg-gray-50"
+              : "bg-[#DF1721] text-white hover:bg-[#B5121B]"
+          }`}
         >
-          <Plus className="h-4 w-4" />
           {showForm ? "Cancel" : "Add address"}
         </button>
       </div>
@@ -283,7 +293,6 @@ export default function AddressesPage() {
                 className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6"
               >
                 <div className="mb-4 flex items-center gap-2 border-b border-gray-100 pb-3">
-                  <MapPin className="h-4 w-4 text-[#DF1721]" />
                   <h3 className="text-[14px] font-semibold text-gray-900">
                     {addr.label || addr.type || `Address ${idx + 1}`}
                   </h3>
