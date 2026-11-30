@@ -92,8 +92,8 @@ export default function CartPage() {
             Browse the shop and add pieces you love.
           </p>
           <Link
-            href="/all-products"
-            className="mt-6 inline-flex h-10 items-center justify-center bg-[#DF1721] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition-colors hover:bg-black"
+            href="/collections/all"
+            className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#DF1721] px-6 py-2 text-sm text-white transition-colors hover:bg-[#B5121B]"
           >
             Browse products
           </Link>
@@ -240,7 +240,7 @@ export default function CartPage() {
 
             <Link
               href="/checkout"
-              className={`mt-5 flex h-11 w-full items-center justify-center rounded-md bg-[#222222] text-xs font-bold tracking-[0.14em] text-white uppercase transition-colors hover:bg-black ${
+              className={`mt-5 flex w-full items-center justify-center rounded-lg bg-[#DF1721] py-3.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#B5121B] ${
                 availableItems.length === 0
                   ? "pointer-events-none opacity-50"
                   : ""

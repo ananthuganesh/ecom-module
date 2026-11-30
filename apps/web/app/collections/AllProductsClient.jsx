@@ -137,7 +137,7 @@ function AllProductsContent({
   const router = useRouter();
   const searchParams = useSearchParams();
   const keyword = collection ? "" : searchParams.get("search") || "";
-  const basePath = collection ? `/collections/${collection.slug}` : "/all-products";
+  const basePath = collection ? `/collections/${collection.slug}` : "/collections/all";
   const listName = keyword
     ? "Search results"
     : collection
@@ -433,7 +433,7 @@ function AllProductsContent({
                     </button>
                   ) : (
                     <Link
-                      href="/all-products"
+                      href="/collections/all"
                       className="rounded-lg bg-black px-5 py-2.5 text-[12px] font-semibold text-white transition hover:bg-[#DF1721]"
                     >
                       Browse all products

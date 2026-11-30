@@ -238,7 +238,7 @@ const AboutSection = () => {
           <p className="text-[15px] leading-relaxed text-gray-600 md:text-base">
             Minimal{" "}
             <Link
-              href="/all-products"
+              href="/collections/all"
               className="font-medium text-[#222222] underline underline-offset-4 hover:text-brand-red"
             >
               oversized Kerala t-shirts
@@ -337,7 +337,7 @@ const AboutSection = () => {
             and wear the story.
           </p>
           <div className="pt-2">
-            <Link href="/all-products" className={BTN_PRIMARY}>
+            <Link href="/collections/all" className={BTN_PRIMARY}>
               Shop Urban Aana Tees
             </Link>
           </div>
@@ -349,7 +349,6 @@ const AboutSection = () => {
 
       {/* FAQ — same component and design as the homepage FAQ */}
       <FaqSection
-        divider={false}
         items={ABOUT_FAQ.map(({ q, a }, i) => ({
           id: `about-${i}`,
           question: q,

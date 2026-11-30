@@ -174,7 +174,7 @@ function OrderContent({ params: paramsPromise }) {
         <h1 className={`${SECTION} text-2xl`}>Order not found</h1>
         <p className="mt-3 text-sm text-gray-500">We couldn&apos;t find this order.</p>
         <Link
-          href="/all-products"
+          href="/collections/all"
           className="mt-8 inline-flex items-center justify-center rounded-md bg-[#222222] px-6 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-black"
         >
           Back to all products
@@ -196,7 +196,7 @@ function OrderContent({ params: paramsPromise }) {
     <section className="pb-16 pt-24 sm:pt-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <Link
-          href="/all-products"
+          href="/collections/all"
           className="mb-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-500 transition-colors hover:text-gray-900"
         >
           <ChevronLeftIcon className="h-4 w-4" />

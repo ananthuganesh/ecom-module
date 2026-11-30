@@ -212,7 +212,7 @@ export function productBreadcrumbs(product) {
   if (collection) {
     crumbs.push({ name: plainText(collection.name), path: `/collections/${collection.slug}` });
   } else {
-    crumbs.push({ name: "All products", path: "/all-products" });
+    crumbs.push({ name: "All products", path: "/collections/all" });
   }
   crumbs.push({ name, path: productCanonicalPath(product) });
   return crumbs;

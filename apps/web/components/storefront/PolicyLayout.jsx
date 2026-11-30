@@ -24,7 +24,7 @@ export default function PolicyLayout({
 
         <div className="mt-16 flex flex-wrap gap-3 pt-2">
           <Link
-            href="/all-products"
+            href="/collections/all"
             className="inline-flex rounded-lg border border-black px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.14em] transition-colors hover:bg-black hover:text-white"
           >
             Back to Shop

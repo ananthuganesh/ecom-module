@@ -90,7 +90,7 @@ const Footer = () => {
             </p>
             <ul className="flex flex-col gap-2">
               <li>
-                <Link href="/all-products" className={FOOTER_LINK}>
+                <Link href="/collections/all" className={FOOTER_LINK}>
                   All Products
                 </Link>
               </li>

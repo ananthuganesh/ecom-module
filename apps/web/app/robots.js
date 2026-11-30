@@ -19,7 +19,7 @@ export default function robots() {
           "/login",
           "/order/",
           "/api/",
-          "/all-products?",
+          "/collections/all?",
         ],
       },
     ],

@@ -29,6 +29,18 @@ async def test_create_rejects_duplicate_slug():
 
 
 @pytest.mark.usefixtures("db")
+async def test_all_slug_is_reserved_for_the_all_products_page():
+    for body in ({"name": "All"}, {"name": "Everything", "slug": " ALL "}):
+        with pytest.raises(Exception) as exc:
+            await collections_svc.create(body)
+        assert getattr(exc.value, "status_code", None) == 400
+    drop = await collections_svc.create({"name": "Drop"})
+    with pytest.raises(Exception) as exc:
+        await collections_svc.update(drop["_id"], {"slug": "all"})
+    assert getattr(exc.value, "status_code", None) == 400
+
+
+@pytest.mark.usefixtures("db")
 async def test_add_remove_and_delete_keep_products_in_sync():
     tee = await _product("Mandala")
     hoodie = await _product("Elephant")

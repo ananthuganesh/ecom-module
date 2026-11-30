@@ -158,7 +158,7 @@ export default function CartDrawer() {
                   </div>
                   <button
                     onClick={handleClose}
-                    className="mt-4 rounded-lg bg-gray-900 px-6 py-2 text-sm text-white transition-colors hover:bg-gray-800"
+                    className="mt-4 rounded-lg bg-[#DF1721] px-6 py-2 text-sm text-white transition-colors hover:bg-[#B5121B]"
                   >
                     Continue Shopping
                   </button>
@@ -285,7 +285,7 @@ export default function CartDrawer() {
                   <button
                     onClick={handleCheckout}
                     disabled={availableItems.length === 0}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-gray-900 py-3.5 text-sm font-medium text-white transition-all duration-200 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#DF1721] py-3.5 text-sm font-medium text-white transition-all duration-200 hover:bg-[#B5121B] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Proceed to Checkout
                   </button>

@@ -25,6 +25,7 @@ import {
   adminProductService,
 } from "@/api";
 import { userErrorMessage } from "@/lib/userMessage";
+import { bustStorefrontCatalogCache } from "@/lib/bustStorefrontCatalogCache";
 import {
   KIND_CLASS,
   KIND_TITLES,
@@ -635,6 +636,8 @@ export default function AdminDiscountsPage() {
         await adminCouponService.create(payload);
         setSuccess("Discount created");
       }
+      // Product pages cache their "Active offers"; refresh them.
+      void bustStorefrontCatalogCache();
       await load();
       backToList();
     } catch (err) {
@@ -649,6 +652,7 @@ export default function AdminDiscountsPage() {
     if (!confirm("Delete this discount?")) return;
     try {
       await adminCouponService.delete(id);
+      void bustStorefrontCatalogCache();
       await load();
       if (editingId === id) backToList();
     } catch (err) {

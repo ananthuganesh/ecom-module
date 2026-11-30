@@ -61,7 +61,7 @@ export async function fetchProductForSeo(idOrSlug) {
 
 export function productCanonicalPath(product) {
   const slug = product?.slug || product?._id || product?.id;
-  return slug ? `/product/${slug}` : "/all-products";
+  return slug ? `/product/${slug}` : "/collections/all";
 }
 
 /** Full document title. Use with `title: { absolute }` so the root template is not applied twice. */

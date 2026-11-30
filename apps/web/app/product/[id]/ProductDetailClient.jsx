@@ -31,6 +31,7 @@ import WishlistButton from "@/components/storefront/WishlistButton";
 import BackInStockNotify from "@/components/storefront/BackInStockNotify";
 import SaleOfferCard from "@/components/storefront/SaleOfferCard";
 import ProductOffers from "@/components/storefront/ProductOffers";
+import Collapse from "@/components/storefront/Collapse";
 import ProductReviews from "@/components/storefront/ProductReviews";
 import StarRating from "@/components/storefront/StarRating";
 import { productRating, reviewCountLabel } from "@/lib/reviews";
@@ -83,7 +84,7 @@ function toSentenceCase(value) {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
-export default function ProductDetailPage({ initialProduct = null, initialSimilar = [] }) {
+export default function ProductDetailPage({ initialProduct = null, initialSimilar = [], initialOffers = null }) {
   const params = useParams();
   const router = useRouter();
   const addItem = useCartStore((state) => state.addItem);
@@ -722,27 +723,20 @@ export default function ProductDetailPage({ initialProduct = null, initialSimila
                   <button
                     type="button"
                     aria-expanded={isOpen}
-                    onClick={() => {
-                      if (!isOpen) setOpenSection(section.id);
-                    }}
+                    aria-controls={`product-panel-${section.id}`}
+                    onClick={() => setOpenSection(isOpen ? null : section.id)}
                     className="flex w-full items-center justify-between py-3 text-left text-[13px] font-medium text-gray-700"
                   >
                     <span>{section.title}</span>
                     <CaretIcon
-                      className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
+                      className={`h-3.5 w-3.5 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${
                         isOpen ? "rotate-180" : ""
                       }`}
                     />
                   </button>
-                  <div
-                    className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-                      isOpen
-                        ? "grid-rows-[1fr] opacity-100"
-                        : "grid-rows-[0fr] opacity-0"
-                    }`}
-                  >
-                    <div className="min-h-0 overflow-hidden">{section.body}</div>
-                  </div>
+                  <Collapse open={isOpen} id={`product-panel-${section.id}`}>
+                    {section.body}
+                  </Collapse>
                 </div>
               );
             })}
@@ -1135,7 +1129,7 @@ export default function ProductDetailPage({ initialProduct = null, initialSimila
               <BackInStockNotify productId={product?._id} soldOut />
             ) : null}
 
-            <ProductOffers productId={product?._id} />
+            <ProductOffers productId={product?._id} initialOffers={initialOffers} />
 
             <div ref={primaryCtaRef} className="mt-5 flex gap-2">
               {isInCart && ctaPending !== "add" ? (

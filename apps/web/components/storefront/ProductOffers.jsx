@@ -15,14 +15,19 @@ function CopyGlyph({ className }) {
  * "Active offers" on the product page: featured codes (tap to copy) and featured
  * automatic discounts (applied at checkout, nothing to copy) that apply to this
  * product. Renders nothing when there are none.
+ *
+ * `initialOffers` comes from the server render so the section is there on first
+ * paint (no jump above the buy buttons). Only when the server couldn't load them
+ * (`null`) does the browser fetch, and then the section can still pop in.
  */
-export default function ProductOffers({ productId }) {
-  const [offers, setOffers] = useState([]);
+export default function ProductOffers({ productId, initialOffers = null }) {
+  const serverLoaded = Array.isArray(initialOffers);
+  const [offers, setOffers] = useState(serverLoaded ? initialOffers : []);
   const [copied, setCopied] = useState(null);
   const copiedTimer = useRef(null);
 
   useEffect(() => {
-    if (!productId) return undefined;
+    if (!productId || serverLoaded) return undefined;
     let cancelled = false;
     couponService
       .getForProduct(productId)
@@ -36,7 +41,7 @@ export default function ProductOffers({ productId }) {
     return () => {
       cancelled = true;
     };
-  }, [productId]);
+  }, [productId, serverLoaded]);
 
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 

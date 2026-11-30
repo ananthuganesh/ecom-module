@@ -8,6 +8,7 @@ import { productMetaDescription } from "@/lib/productMeta";
 import { initialGalleryImages, isOptimizedImageUrl } from "@/lib/productGallery";
 import { resolveImageUrl } from "@/utils/imageResolver";
 import { fetchStoreProducts } from "@/lib/fetchProducts";
+import { fetchProductOffers } from "@/lib/fetchProductOffers";
 import { filterInStock } from "@/lib/productStock";
 import { mergeRelated, relatedQueries } from "@/lib/relatedProducts";
 import {
@@ -107,7 +108,10 @@ export default async function ProductPage({ params }) {
   if (!product) notFound();
 
   preloadFirstPhoto(product);
-  const initialSimilar = await fetchRelatedProducts(product);
+  const [initialSimilar, initialOffers] = await Promise.all([
+    fetchRelatedProducts(product),
+    fetchProductOffers(product._id),
+  ]);
   const jsonLd = productJsonLdScript(product);
   const price = Number(product?.pricing?.sellingPrice ?? product?.price ?? 0);
   const breadcrumbLd = jsonLdScript(productBreadcrumbJsonLd(product));
@@ -134,6 +138,7 @@ export default async function ProductPage({ params }) {
         key={product._id || product.id || id}
         initialProduct={product}
         initialSimilar={initialSimilar}
+        initialOffers={initialOffers}
       />
     </>
   );

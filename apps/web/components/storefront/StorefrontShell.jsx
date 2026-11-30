@@ -1,6 +1,5 @@
 "use client";
 
-import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
@@ -36,9 +35,10 @@ export default function StorefrontShell({ children }) {
   return (
     <div className="storefront-root flex flex-col min-h-screen bg-white text-black">
       {skipLink}
-      <Suspense fallback={null}>
-        <Navbar />
-      </Suspense>
+      {/* No Suspense on purpose: the navbar must render on the server. If it ever
+          reads useSearchParams again, the build fails instead of the navbar
+          silently popping in after JS loads. */}
+      <Navbar />
       <main id="main-content" className="flex-grow">
         {children}
       </main>

@@ -14,7 +14,10 @@ const nextConfig = {
   output: 'standalone',
   outputFileTracingRoot: tracingRoot,
   images: {
-    formats: ["image/avif", "image/webp"],
+    // WebP only. AVIF encoding is CPU-heavy on the 2 vCPU box and one encode hung
+    // in production; Next shares an in-flight optimization per URL with no timeout,
+    // so that image never loaded again until a restart.
+    formats: ["image/webp"],
     minimumCacheTTL: 60 * 60 * 24 * 30,
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     qualities: [75, 80],
@@ -85,6 +88,9 @@ const nextConfig = {
       { source: "/products/:slug", destination: "/product/:slug", permanent: true, statusCode: 301 },
       // Categories became collections.
       { source: "/category/:slug", destination: "/collections/:slug", permanent: true, statusCode: 301 },
+      // All products lives under collections (query strings like ?search= pass through).
+      { source: "/all-products", destination: "/collections/all", permanent: true, statusCode: 301 },
+      { source: "/shop", destination: "/collections/all", permanent: true, statusCode: 301 },
       // Deleted settings / wallet / payment UI
       { source: "/admin/analytics", destination: "/admin/dashboard", permanent: false },
       { source: "/admin/analytics/:path*", destination: "/admin/dashboard", permanent: false },

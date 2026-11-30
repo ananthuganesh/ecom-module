@@ -82,7 +82,7 @@ function SuccessContent() {
           We couldn&apos;t find an order to show.
         </p>
         <Link
-          href="/all-products"
+          href="/collections/all"
           className="mt-8 inline-flex items-center justify-center rounded-md bg-[#222222] px-6 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-black"
         >
           Back to all products
@@ -119,7 +119,7 @@ function SuccessContent() {
           <ArrowIcon className="h-4 w-4" />
         </Link>
         <Link
-          href="/all-products"
+          href="/collections/all"
           className="inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-6 py-3.5 text-[15px] font-semibold text-gray-900 transition-colors hover:border-gray-900"
         >
           <BagIcon className="h-4 w-4" />

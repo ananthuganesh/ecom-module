@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import AllProductsClient from "@/app/all-products/AllProductsClient";
+import AllProductsClient from "@/app/collections/AllProductsClient";
 import { getCatalogConfig } from "@/lib/catalogConfig";
 import {
   fetchStoreCollection,

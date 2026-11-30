@@ -74,8 +74,8 @@ export default function WishlistPage() {
             Tap the heart on a product to save it here for later.
           </p>
           <Link
-            href="/all-products"
-            className="mt-6 inline-flex h-10 items-center justify-center rounded-md bg-black px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition-colors hover:bg-gray-800"
+            href="/collections/all"
+            className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#DF1721] px-6 py-2 text-sm text-white transition-colors hover:bg-[#B5121B]"
           >
             Browse products
           </Link>

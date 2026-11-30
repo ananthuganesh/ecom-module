@@ -1,4 +1,4 @@
-import AllProductsClient from "./AllProductsClient";
+import AllProductsClient from "@/app/collections/AllProductsClient";
 import { getCatalogConfig } from "@/lib/catalogConfig";
 import { fetchStoreFilters, fetchStoreProductsPage } from "@/lib/fetchProducts";
 import { canonicalUrl } from "@/lib/siteUrl";
@@ -8,7 +8,7 @@ export const revalidate = 60;
 export async function generateMetadata({ searchParams }) {
   const sp = await searchParams;
   const keyword = typeof sp?.search === "string" ? sp.search.trim() : "";
-  const collection = canonicalUrl("/all-products");
+  const collection = canonicalUrl("/collections/all");
   if (keyword) {
     return {
       title: `Search: ${keyword}`,

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CaretIcon } from "@/components/icons/storeIcons";
+import Collapse from "@/components/storefront/Collapse";
 
 const FAQ_ITEMS = [
   {
@@ -67,13 +68,11 @@ const FAQ_ITEMS = [
 ];
 
 /** FAQ accordion. `items` ({ id, question, answer }) defaults to the store FAQ (homepage). */
-export default function FaqSection({ className = "", items = FAQ_ITEMS, divider = true }) {
+export default function FaqSection({ className = "", items = FAQ_ITEMS }) {
   const [openId, setOpenId] = useState(items[0]?.id || null);
 
   return (
-    <section
-      className={`w-full ${divider ? "border-t border-gray-100" : ""} bg-white text-[#222222] ${className}`.trim()}
-    >
+    <section className={`w-full bg-white text-[#222222] ${className}`.trim()}>
       <div className="mx-auto max-w-3xl px-4 py-14 md:px-6 md:py-20 lg:px-8">
         <h2 className="title-knewave mx-auto w-full text-center text-2xl leading-none tracking-tight normal-case md:text-4xl">
           Frequently asked <span className="title-knewave-accent">questions</span>
@@ -83,6 +82,7 @@ export default function FaqSection({ className = "", items = FAQ_ITEMS, divider 
           {items.map((item, index) => {
             const isOpen = openId === item.id;
             const isLast = index === items.length - 1;
+            const panelId = `faq-panel-${item.id}`;
             return (
               <div
                 key={item.id}
@@ -91,33 +91,24 @@ export default function FaqSection({ className = "", items = FAQ_ITEMS, divider 
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  onClick={() => {
-                    if (!isOpen) setOpenId(item.id);
-                  }}
+                  aria-controls={panelId}
+                  onClick={() => setOpenId(isOpen ? null : item.id)}
                   className="flex w-full items-center justify-between gap-4 py-4 text-left"
                 >
                   <span className="text-[14px] font-semibold leading-snug text-[#222222] md:text-[15px]">
                     {item.question}
                   </span>
                   <CaretIcon
-                    className={`h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform duration-300 ease-out ${
+                    className={`h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
-                <div
-                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-                    isOpen
-                      ? "grid-rows-[1fr] opacity-100"
-                      : "grid-rows-[0fr] opacity-0"
-                  }`}
-                >
-                  <div className="min-h-0 overflow-hidden">
-                    <div className="pb-4 text-[13px] leading-relaxed text-gray-600 md:text-[14px]">
-                      {item.answer}
-                    </div>
+                <Collapse open={isOpen} id={panelId}>
+                  <div className="pb-4 text-[13px] leading-relaxed text-gray-600 md:text-[14px]">
+                    {item.answer}
                   </div>
-                </div>
+                </Collapse>
               </div>
             );
           })}

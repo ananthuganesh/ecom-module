@@ -265,7 +265,7 @@ export default function AddressesPage() {
             Add an address here, or save one when you checkout.
           </p>
           <Link
-            href="/all-products"
+            href="/collections/all"
             className="mt-6 inline-flex h-10 items-center justify-center rounded-md bg-[#222222] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition-colors hover:bg-black"
           >
             Continue shopping

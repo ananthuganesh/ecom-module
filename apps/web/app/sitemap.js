@@ -56,7 +56,7 @@ export default async function sitemap() {
 
   const staticRoutes = [
     { path: "", changefreq: "daily", priority: 1 },
-    { path: "/all-products", changefreq: "daily", priority: 0.9 },
+    { path: "/collections/all", changefreq: "daily", priority: 0.9 },
     { path: "/about", changefreq: "monthly", priority: 0.4 },
     { path: "/contact", changefreq: "monthly", priority: 0.4 },
     { path: "/privacy-policy", changefreq: "yearly", priority: 0.2 },

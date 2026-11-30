@@ -106,7 +106,7 @@ export default function DashboardOverview() {
             <div className="px-6 py-14 text-center">
               <p className="text-sm text-gray-500">No orders placed yet</p>
               <Link
-                href="/all-products"
+                href="/collections/all"
                 className="mt-5 inline-flex h-10 items-center justify-center rounded-md bg-[#222222] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition-colors hover:bg-black"
               >
                 Shop the collection

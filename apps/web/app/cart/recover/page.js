@@ -163,7 +163,7 @@ function RecoverContent() {
           "This recovery link is missing or no longer valid. Your bag may have been completed or the link expired."}
       </p>
       <Link
-        href="/all-products"
+        href="/collections/all"
         className="mt-8 inline-flex h-12 items-center justify-center rounded-lg bg-black px-6 text-xs font-extrabold uppercase tracking-widest text-white"
       >
         Continue shopping

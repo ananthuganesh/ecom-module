@@ -164,14 +164,14 @@ const HeroBanner = ({ slides }) => {
                 aria-label={`Go to slide ${i + 1}`}
                 aria-current={active}
                 onClick={() => goTo(i)}
-                className="relative flex h-8 w-8 items-center justify-center md:h-10 md:w-7"
+                className="relative flex h-6 w-6 items-center justify-center md:h-10 md:w-7"
               >
                 {active ? (
                   // Keyed on `page` so the ring restarts with each slide's timer.
                   <svg
                     key={page}
                     viewBox="0 0 20 20"
-                    className="absolute h-5 w-5 -rotate-90"
+                    className="absolute h-3.5 w-3.5 -rotate-90 md:h-5 md:w-5"
                     aria-hidden
                   >
                     <circle
@@ -200,7 +200,7 @@ const HeroBanner = ({ slides }) => {
                   </svg>
                 ) : null}
                 <span
-                  className={`block h-2.5 w-2.5 rounded-full transition-colors duration-300 ${
+                  className={`block h-1.5 w-1.5 rounded-full transition-colors duration-300 md:h-2.5 md:w-2.5 ${
                     active ? "bg-white" : "bg-white/45"
                   }`}
                 />

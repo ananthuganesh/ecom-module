@@ -11,7 +11,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 import { productService } from "@/api";
 import { useCartStore } from "@/store/useCartStore";
@@ -33,7 +34,7 @@ const SearchProductGrid = dynamic(() => import("./SearchProductGrid"), { ssr: fa
 const NAVBAR_HEIGHT = 56;
 
 const MENU_LINKS = [
-  { href: "/all-products", label: "All Products" },
+  { href: "/collections/all", label: "All Products" },
   { href: "/collections/new-arrivals", label: "New Arrivals" },
   { href: "/collections/best-sellers", label: "Best Sellers" },
   { href: "/collections/t-shirt", label: "Oversized T-Shirt" },
@@ -158,14 +159,14 @@ function DrawerAccountCard({ onClose, onLogin }) {
                   <button
                     type="button"
                     onClick={() => setConfirmLogout(false)}
-                    className="flex h-10 flex-1 items-center justify-center rounded-md border border-gray-200 bg-white text-[13px] font-semibold text-gray-800 transition-colors hover:bg-gray-50"
+                    className="flex h-10 flex-1 items-center justify-center rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-800 transition-colors hover:bg-gray-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmLogout}
-                    className="flex h-10 flex-1 items-center justify-center rounded-md bg-[#DF1721] text-[13px] font-semibold text-white transition-colors hover:bg-black"
+                    className="flex h-10 flex-1 items-center justify-center rounded-lg bg-[#DF1721] text-sm font-medium text-white transition-colors hover:bg-[#B5121B]"
                   >
                     Yes
                   </button>
@@ -196,7 +197,7 @@ function DrawerAccountCard({ onClose, onLogin }) {
               onLogin();
             }
           }}
-          className="flex h-10 w-full items-center justify-center rounded-md bg-[#222222] text-[13px] font-semibold text-white transition-colors hover:bg-black"
+          className="flex h-10 w-full items-center justify-center rounded-lg bg-[#DF1721] text-sm font-medium text-white transition-colors hover:bg-[#B5121B]"
         >
           Login
         </Link>
@@ -208,23 +209,29 @@ function DrawerAccountCard({ onClose, onLogin }) {
 const Navbar = () => {
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const isHome = pathname === "/";
+  // The navbar is server-rendered (no useSearchParams here: it would make Next skip
+  // it on the server and pop it in after JS loads). Cart, wishlist and login live
+  // in localStorage, so they show from the first client render after hydration.
+  const hydrated = useHydrated();
 
   const cartItems = useCartStore((s) => s.cartItems);
   const setDrawerOpen = useCartStore((s) => s.setDrawerOpen);
-  const wishlistCount = useWishlistStore((s) => s.items.length);
+  const storedWishlistCount = useWishlistStore((s) => s.items.length);
   const userInfo = useAuthStore((s) => s.userInfo);
-  const isAuthenticated = Boolean(
-    userInfo?.authenticated ||
-      userInfo?.token ||
-      userInfo?._id ||
-      userInfo?.id ||
-      userInfo?.phone
-  );
+  const isAuthenticated =
+    hydrated &&
+    Boolean(
+      userInfo?.authenticated ||
+        userInfo?.token ||
+        userInfo?._id ||
+        userInfo?.id ||
+        userInfo?.phone
+    );
   const userName = userInfo?.name || "";
 
-  const cartCount = cartItems.reduce((n, i) => n + (i.qty || 0), 0);
+  const cartCount = hydrated ? cartItems.reduce((n, i) => n + (i.qty || 0), 0) : 0;
+  const wishlistCount = hydrated ? storedWishlistCount : 0;
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -253,7 +260,7 @@ const Navbar = () => {
 
   const openSearch = () => {
     closeMenu();
-    setSearchQuery(searchParams.get("search") || "");
+    setSearchQuery(new URLSearchParams(window.location.search).get("search") || "");
     setSuggestions([]);
     setIsSearchOpen(true);
   };
@@ -263,9 +270,9 @@ const Navbar = () => {
     const q = searchQuery.trim();
     closeSearch();
     if (q) {
-      router.push(`/all-products?search=${encodeURIComponent(q)}`);
+      router.push(`/collections/all?search=${encodeURIComponent(q)}`);
     } else {
-      router.push("/all-products");
+      router.push("/collections/all");
     }
   };
 

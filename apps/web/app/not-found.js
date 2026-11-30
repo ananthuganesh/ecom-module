@@ -45,7 +45,7 @@ export default function NotFound() {
                             </Link>
                             
                             <Link 
-                                href="/all-products" 
+                                href="/collections/all" 
                                 className="btn-secondary flex items-center gap-3 px-8 py-4 min-w-[200px]"
                             >
                                 <BagIcon className="w-4 h-4" />

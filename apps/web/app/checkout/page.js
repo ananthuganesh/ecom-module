@@ -36,6 +36,7 @@ import { persistAuth } from "@/lib/persistAuth";
 import { userErrorMessage } from "@/lib/userMessage";
 import { clearCopiedCoupon, readCopiedCoupon } from "@/lib/copiedCoupon";
 import { loadRazorpayScript, openMagicCheckout, startMagicCheckout } from "@/lib/magicCheckout";
+import Collapse from "@/components/storefront/Collapse";
 
 const INPUT =
   "h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-0 text-[14px] text-gray-900 placeholder:text-gray-400 focus:border-[#222222] focus:outline-none focus:ring-1 focus:ring-[#222222]";
@@ -220,17 +221,20 @@ function CheckoutOrderSummary({
               onClick={() => setShowCouponPanel((open) => !open)}
               className="flex w-full items-center justify-between text-left text-[13px] text-gray-700"
               aria-expanded={showCouponPanel}
+              aria-controls="checkout-coupon-panel"
             >
               <span>Have a discount code?</span>
               <span className="inline-flex items-center gap-1 font-medium text-gray-900">
                 Apply Coupon
                 <ChevronDown
-                  className={`h-4 w-4 transition-transform ${showCouponPanel ? "rotate-180" : ""}`}
+                  className={`h-4 w-4 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${
+                    showCouponPanel ? "rotate-180" : ""
+                  }`}
                 />
               </span>
             </button>
-            {showCouponPanel ? (
-              <div className="mt-3 space-y-3">
+            <Collapse open={showCouponPanel} id="checkout-coupon-panel">
+              <div className="space-y-3 pt-3">
                 <div className="flex gap-2">
                   <input
                     id="checkout-coupon"
@@ -268,7 +272,7 @@ function CheckoutOrderSummary({
                   <p className="text-[12px] text-red-600">{couponError}</p>
                 ) : null}
               </div>
-            ) : null}
+            </Collapse>
           </>
         )}
       </div>
@@ -393,7 +397,7 @@ function CheckoutPageContent() {
   useEffect(() => {
     if (!cartHydrated) return;
     if (checkoutItems.length === 0 && !loading) {
-      router.replace(isBuyNow ? "/all-products" : "/cart");
+      router.replace(isBuyNow ? "/collections/all" : "/cart");
     }
   }, [cartHydrated, router, checkoutItems.length, loading, isBuyNow]);
 
@@ -1186,7 +1190,7 @@ function CheckoutPageContent() {
             />
           </Link>
           <Link
-            href={isBuyNow ? "/all-products" : "/cart"}
+            href={isBuyNow ? "/collections/all" : "/cart"}
             className="text-[13px] text-[#222222] hover:underline"
           >
             {isBuyNow ? "Back to shopping" : "Return to Cart"}

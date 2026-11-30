@@ -138,11 +138,11 @@ describe("breadcrumbs", () => {
 
   it("uses All products when the product is in no live collection", () => {
     const data = productBreadcrumbJsonLd({ productName: "Tee", slug: "tee" });
-    assert.equal(data.itemListElement[1].item, "https://urbanaana.com/all-products");
+    assert.equal(data.itemListElement[1].item, "https://urbanaana.com/collections/all");
     // A category name alone no longer guesses a collection URL that may 404.
     assert.equal(
       productBreadcrumbJsonLd(SIZED).itemListElement[1].item,
-      "https://urbanaana.com/all-products"
+      "https://urbanaana.com/collections/all"
     );
   });
 

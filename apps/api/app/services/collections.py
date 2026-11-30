@@ -20,6 +20,9 @@ from app.services import collection_rules
 
 _EDITABLE = ("name", "slug", "description", "image", "isActive", "metaTitle", "metaDescription")
 
+# /collections/all is the storefront's All products page, so no collection may take it.
+RESERVED_SLUGS = frozenset({"all"})
+
 
 def slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")[:80]
@@ -119,6 +122,11 @@ async def _apply(doc: Category, body: dict) -> None:
     doc.slug = slugify(doc.slug or doc.name)
     if not doc.slug:
         raise HTTPException(status_code=400, detail="Collection URL needs letters or numbers.")
+    if doc.slug in RESERVED_SLUGS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"/collections/{doc.slug} is the All products page. Choose a different URL.",
+        )
     clash = await Category.find_one({"slug": doc.slug})
     if clash and clash.id != doc.id:
         raise HTTPException(status_code=409, detail=f"Another collection already uses /collections/{doc.slug}.")
@@ -251,7 +259,7 @@ async def backfill_from_categories() -> dict:
     created = linked = 0
     for name in names:
         slug = slugify(name)
-        if not slug:
+        if not slug or slug in RESERVED_SLUGS:
             continue
         doc = await Category.find_one({"slug": slug}) or await Category.find_one(
             {"name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}
