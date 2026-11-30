@@ -1823,6 +1823,9 @@ async def order_status(order_id: str, body: dict, _: OrdersWriter):
             await email_svc.notify_order_email_once("DELIVERED", order, user)
         except Exception as exc:
             print(f"[Notify] admin delivered: {exc}")
+        from app.services import whatsapp_notify
+
+        await whatsapp_notify.notify_order_event_once("DELIVERED", order)
     if new_status == "shipped" and prev_status != "shipped":
         try:
             from app.services import email_resend as email_svc
@@ -1831,6 +1834,9 @@ async def order_status(order_id: str, body: dict, _: OrdersWriter):
             await email_svc.notify_order_email_once("SHIPPED", order, user)
         except Exception as exc:
             print(f"[Notify] admin shipped: {exc}")
+        from app.services import whatsapp_notify
+
+        await whatsapp_notify.notify_order_event_once("SHIPPED", order)
     return remap_order(order)
 
 
@@ -2395,9 +2401,10 @@ async def abandoned(
         return out_details
 
     # Fast list: do not mint/save recovery tokens here — only expose URL when token exists.
+    wa_delivery = await cart_recovery.whatsapp_delivery_by_checkout([r.id for r in rows])
     out = []
     for r in rows:
-        data = cart_recovery.admin_checkout_dict(r, site=site)
+        data = cart_recovery.admin_checkout_dict(r, site=site, whatsapp_delivery=wa_delivery.get(str(r.id)))
         user = user_map.get(str(r.userId)) if getattr(r, "userId", None) else None
         data["customerDetails"] = _fill_details(data.get("customerDetails"), user)
         if user:
@@ -2442,7 +2449,8 @@ async def abandoned_checkout_detail(checkout_id: str, _: AdminUser):
 
     site = cart_recovery.recovery_site_base()
 
-    data = cart_recovery.admin_checkout_dict(checkout, site=site)
+    wa_delivery = await cart_recovery.whatsapp_delivery_by_checkout([checkout.id])
+    data = cart_recovery.admin_checkout_dict(checkout, site=site, whatsapp_delivery=wa_delivery.get(str(checkout.id)))
     details = dict(data.get("customerDetails") or {}) if isinstance(data.get("customerDetails"), dict) else {}
     uid = getattr(checkout, "userId", None)
     if uid is not None and ObjectId.is_valid(str(uid)):
@@ -2480,9 +2488,10 @@ async def ga4_report(
 
 @router.post("/abandoned-checkouts/{checkout_id}/send-recovery")
 async def send_abandoned_recovery(checkout_id: str, _: AdminUser):
-    """Email the abandoned-cart recovery link now; persist the result."""
+    """Send the abandoned-cart recovery link now (email + WhatsApp); persist the result."""
     from app.services import abandoned_recovery
     from app.services import cart_recovery
+    from app.services import whatsapp_notify
 
     if not ObjectId.is_valid(checkout_id):
         raise HTTPException(status_code=400, detail="Invalid checkout id")
@@ -2493,34 +2502,40 @@ async def send_abandoned_recovery(checkout_id: str, _: AdminUser):
         raise HTTPException(status_code=400, detail="Checkout is no longer abandoned")
 
     details = dict(checkout.customerDetails or {})
-    result: dict = {"skipped": True, "reason": "no_email"}
+    email_result: dict = {"skipped": True, "reason": "no_email"}
     if str(details.get("email") or "").strip():
         try:
-            result = await abandoned_recovery.send_recovery_email(checkout)
+            email_result = await abandoned_recovery.send_recovery_email(checkout)
         except Exception as exc:
-            result = {"ok": False, "error": str(exc)[:300]}
+            email_result = {"ok": False, "error": str(exc)[:300]}
+    # Manual resend: no once-per-checkout claim.
+    wa_result = await whatsapp_notify.send_abandoned(checkout, dedupe=False)
 
-    now = datetime.utcnow()
-    prev = dict(checkout.recoveryLastResult or {})
-    email_sent_at = now.isoformat() if result.get("ok") else prev.get("emailSentAt")
-    checkout.recoveryLastResult = {
-        "email": {k: v for k, v in (result or {}).items() if k != "response"},
-        **({"emailSentAt": email_sent_at} if email_sent_at else {}),
-    }
-    if result.get("ok"):
-        checkout.recoverySentAt = now
+    checkout.recoveryLastResult = abandoned_recovery.recovery_result(
+        checkout.recoveryLastResult, email=email_result, whatsapp=wa_result
+    )
+    ok = bool(email_result.get("ok") or wa_result.get("ok"))
+    if ok:
+        checkout.recoverySentAt = datetime.utcnow()
     await checkout.save()
 
-    if result.get("ok"):
+    if ok:
         return {
             "ok": True,
-            "result": {"email": checkout.recoveryLastResult.get("email")},
+            "result": {
+                "email": checkout.recoveryLastResult.get("email"),
+                "whatsapp": checkout.recoveryLastResult.get("whatsapp"),
+            },
             "checkout": cart_recovery.admin_checkout_dict(checkout),
         }
-    reason = result.get("reason") if result.get("skipped") else result.get("error")
+
+    def _reason(result: dict) -> str:
+        return str((result.get("reason") if result.get("skipped") else result.get("error")) or "unknown")
+
+    all_skipped = bool(email_result.get("skipped") and wa_result.get("skipped"))
     raise HTTPException(
-        status_code=400 if result.get("skipped") else 502,
-        detail=f"Recovery not sent: email: {reason or 'unknown'}",
+        status_code=400 if all_skipped else 502,
+        detail=f"Recovery not sent: email: {_reason(email_result)}; whatsapp: {_reason(wa_result)}",
     )
 
 

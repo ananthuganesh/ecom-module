@@ -82,6 +82,14 @@ class Settings(BaseSettings):
     # Set while testing to see events under Events Manager → Test events.
     meta_capi_test_event_code: str = ""
     meta_graph_version: str = "v23.0"
+    # WhatsApp Cloud API. Empty token = WhatsApp off.
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_waba_id: str = ""
+    # Signs webhook POSTs (X-Hub-Signature-256) — the Meta app secret.
+    whatsapp_app_secret: str = ""
+    # Echoed back during Meta's GET handshake when the webhook is registered.
+    whatsapp_verify_token: str = ""
     # Emailed OTP after the admin password. Only turn off in an emergency
     # (e.g. email delivery is down and nobody can get into the admin).
     admin_login_otp: bool = True
@@ -109,6 +117,13 @@ class Settings(BaseSettings):
             )
         if not str(self.razorpay_webhook_secret or "").strip():
             raise RuntimeError("RAZORPAY_WEBHOOK_SECRET is required in production")
+        if str(self.whatsapp_access_token or "").strip() and not (
+            str(self.whatsapp_app_secret or "").strip()
+            and str(self.whatsapp_verify_token or "").strip()
+        ):
+            raise RuntimeError(
+                "WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN are required when WhatsApp is on"
+            )
 
     @property
     def cors_origins(self) -> List[str] | None:

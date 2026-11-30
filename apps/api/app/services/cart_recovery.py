@@ -82,30 +82,49 @@ def _channel_status(channel: Any) -> str | None:
     return None
 
 
-def admin_checkout_dict(checkout: AbandonedCheckout, *, site: str | None = None) -> dict[str, Any]:
-    """Admin list/detail payload — includes recoveryUrl, never raw recoveryToken."""
+def admin_checkout_dict(
+    checkout: AbandonedCheckout,
+    *,
+    site: str | None = None,
+    whatsapp_delivery: str | None = None,
+) -> dict[str, Any]:
+    """Admin list/detail payload — includes recoveryUrl, never raw recoveryToken.
+
+    ``whatsapp_delivery`` is the latest WhatsAppMessage status for this checkout
+    (delivered / read / failed from the webhook), when the caller looked it up.
+    """
     data = public_checkout_dict(checkout)
     data["recoveryUrl"] = recovery_cart_url(checkout, site=site)
 
     last = dict(getattr(checkout, "recoveryLastResult", None) or {})
-    email_ch = last.get("email") if isinstance(last.get("email"), dict) else None
+    for channel in ("email", "whatsapp"):
+        result = last.get(channel) if isinstance(last.get(channel), dict) else None
+        status = _channel_status(result)
+        sent_at = last.get(f"{channel}SentAt")
+        if not sent_at and result and result.get("ok"):
+            sent_at = last.get("at") or getattr(checkout, "recoverySentAt", None)
+        if status is None and sent_at:
+            status = "sent"
+        data[f"{channel}Status"] = status
+        data[f"{channel}SentAt"] = sent_at.isoformat() if hasattr(sent_at, "isoformat") else sent_at
 
-    email_status = _channel_status(email_ch)
-    email_sent_at = last.get("emailSentAt")
-    if not email_sent_at and email_ch and email_ch.get("ok"):
-        email_sent_at = last.get("at") or getattr(checkout, "recoverySentAt", None)
-
-
-    if email_status is None and email_sent_at:
-        email_status = "sent"
-
-    data["emailStatus"] = email_status
-    data["emailSentAt"] = (
-        email_sent_at.isoformat()
-        if hasattr(email_sent_at, "isoformat")
-        else email_sent_at
-    )
+    if whatsapp_delivery in {"delivered", "read", "failed"}:
+        data["whatsappStatus"] = whatsapp_delivery
     return data
+
+
+async def whatsapp_delivery_by_checkout(checkout_ids: list[Any]) -> dict[str, str]:
+    """Latest outbound WhatsApp status per checkout id, in one query."""
+    from app.documents import WhatsAppMessage
+
+    ids = [c for c in checkout_ids if c is not None]
+    if not ids:
+        return {}
+    rows = await WhatsAppMessage.get_pymongo_collection().find(
+        {"checkoutId": {"$in": ids}, "direction": "out"},
+        {"checkoutId": 1, "status": 1, "createdAt": 1},
+    ).sort("createdAt", 1).to_list(length=None)
+    return {str(r["checkoutId"]): r.get("status") for r in rows}
 
 
 def map_items_for_cart(items: list | None) -> list[dict[str, Any]]:

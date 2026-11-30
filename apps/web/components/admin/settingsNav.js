@@ -5,6 +5,7 @@ import {
   SettingsPolicies,
   SettingsPayment,
   SettingsEmailApi,
+  SettingsWhatsapp,
   SettingsSeoMarketing,
   Truck,
 } from "@/components/admin/LocalIcons";
@@ -19,6 +20,7 @@ export const SETTINGS_NAV = [
   { name: "Notifications", href: "/admin/settings/notifications", icon: SettingsBell },
   { name: "Payment", href: "/admin/settings/integrations/payment", icon: SettingsPayment },
   { name: "Email Marketing", href: "/admin/settings/integrations/email", icon: SettingsEmailApi },
+  { name: "WhatsApp", href: "/admin/settings/integrations/whatsapp", icon: SettingsWhatsapp },
   { name: "Policies", href: "/admin/settings/policies", icon: SettingsPolicies },
 ];
 

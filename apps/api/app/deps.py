@@ -151,3 +151,5 @@ OrdersWriter = Annotated[AdminAccount, Depends(require_permission("orders.write"
 CustomersReader = Annotated[AdminAccount, Depends(require_permission("customers.read"))]
 CustomersWriter = Annotated[AdminAccount, Depends(require_permission("customers.write"))]
 PaymentsWriter = Annotated[AdminAccount, Depends(require_permission("payments.write"))]
+MarketingReader = Annotated[AdminAccount, Depends(require_permission("marketing.read", "marketing.write"))]
+MarketingWriter = Annotated[AdminAccount, Depends(require_permission("marketing.write"))]

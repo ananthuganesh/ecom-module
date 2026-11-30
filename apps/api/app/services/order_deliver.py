@@ -118,8 +118,10 @@ async def mark_order_delivered(
     notified = False
     try:
         from app.services import email_resend as email_svc
+        from app.services import whatsapp_notify
 
         user = await User.get(order.customerId) if order.customerId else None
+        await whatsapp_notify.notify_order_event_once("DELIVERED", order, user)
         await email_svc.notify_order_email_once("DELIVERED", order, user)
         notified = True
     except Exception as exc:

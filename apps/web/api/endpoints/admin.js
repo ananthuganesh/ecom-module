@@ -65,6 +65,20 @@ const stock = {
   backfill: "/admin/stock/backfill",
 };
 
+const whatsapp = {
+  settings: "/admin/whatsapp/settings",
+  templates: "/admin/whatsapp/templates",
+  syncTemplates: "/admin/whatsapp/templates/sync",
+  testSend: "/admin/whatsapp/test-send",
+  campaigns: "/admin/whatsapp/campaigns",
+  audiencePreview: "/admin/whatsapp/campaigns/audience-preview",
+  campaign: (id) => `/admin/whatsapp/campaigns/${encodeURIComponent(id)}`,
+  campaignAction: (id, action) => `/admin/whatsapp/campaigns/${encodeURIComponent(id)}/${action}`,
+  messages: "/admin/whatsapp/messages",
+  contactOptOut: (phone) => `/admin/whatsapp/contacts/${encodeURIComponent(phone)}/opt-out`,
+  contactOptIn: (phone) => `/admin/whatsapp/contacts/${encodeURIComponent(phone)}/opt-in`,
+};
+
 export const adminEndpoints = {
   users,
   products,
@@ -75,4 +89,5 @@ export const adminEndpoints = {
   taxClasses,
   companyProfile,
   stock,
+  whatsapp,
 };

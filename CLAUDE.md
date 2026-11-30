@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Urban Aana — an Indian D2C streetwear store. Monorepo: Next.js storefront + admin panel (`apps/web`), FastAPI backend (`apps/api`), MongoDB Atlas. Payments via Razorpay, shipping via DTDC/Shipsy, media on Cloudflare R2, transactional email via Resend.
+Urban Aana — an Indian D2C streetwear store. Monorepo: Next.js storefront + admin panel (`apps/web`), FastAPI backend (`apps/api`), MongoDB Atlas. Payments via Razorpay, shipping via DTDC/Shipsy, media on Cloudflare R2, transactional email via Resend, WhatsApp via Meta's Cloud API.
 
 ## Commands
 
@@ -45,7 +45,7 @@ Browser → Next.js (`:3000`) → rewrite `/api/*` and `/uploads/*` → `INTERNA
 
 ### API (`apps/api`)
 
-`app/main.py:create_app()` mounts every router and is what tests instantiate with `create_app(with_lifespan=False)`. The lifespan starts four long-running background loops that only exist in the real process: abandoned-order marking + abandoned-cart recovery email (`services/abandoned_recovery`), stock reservation sweeper, DTDC status sync, and the monthly report mailer.
+`app/main.py:create_app()` mounts every router and is what tests instantiate with `create_app(with_lifespan=False)`. The lifespan starts long-running background loops that only exist in the real process: abandoned-order marking + abandoned-cart recovery email/WhatsApp (`services/abandoned_recovery`), stock reservation sweeper, DTDC status sync, the monthly report mailer, stock alerts, sale pricing, and the WhatsApp campaign sender (`services/whatsapp_campaigns`).
 
 Layering is `routers/` (HTTP + permissions) → `services/` (all business logic and third-party integrations) → `documents/` (Beanie models). `app/documents/__init__.py` is a single file holding all 26 Document models plus `ALL_DOCUMENTS`, which `db.init_db()` feeds to `init_beanie`. Add a new model there **and** to `ALL_DOCUMENTS`, or its indexes never get built.
 
@@ -72,6 +72,14 @@ Razorpay webhooks at `/api/payments/webhook` are HMAC-verified against `RAZORPAY
 Orders and customers each carry a 12-digit public id (`orderUrlId`, `customerUrlId`) separate from both the Mongo `_id` and the display `orderNumber` (`UA1000`). Admin URLs use the public id; `services/order_resolve.resolve_order()` accepts any of the three forms.
 
 Product variants vary per product (size only, color only, custom axes) — use `services/variants.py` (`find_variant`, `product_variant_axes`, `variant_sku`) instead of assuming size+color.
+
+### WhatsApp
+
+Meta WhatsApp Cloud API, no BSP. Credentials are `WHATSAPP_*` env vars; editable preferences (master switch, abandoned-cart delay/template, per-order-event templates) are the `Setting` doc `whatsapp`, and synced templates are cached in `whatsapp_templates`. `services/whatsapp.py` is the Graph client, and `build_components()` shapes each send from the synced template (an unsynced template gets body params only). Every message is a `WhatsAppMessage` row. Its `dedupeKey` (`abandoned:…`, `order:<id>:<EVENT>`, `campaign:<id>:<phone>`) is the send-once claim. Statuses only move forward through atomic conditional updates, because the webhook and the sender race.
+
+- Webhook `/api/whatsapp/webhook`: GET handshake against `WHATSAPP_VERIFY_TOKEN`, POST HMAC-verified with `WHATSAPP_APP_SECRET`. Updates delivery/read status and campaign counters, and opts a number out on STOP / "Stop promotions" / error 131050. Opt-out lives per phone in `WhatsAppContact` and is mirrored onto `User.whatsappSubscribed`.
+- Abandoned-cart reminders and campaigns are marketing and respect opt-outs. Order updates (`whatsapp_notify.notify_order_event_once`, called next to every `notify_order_email_once`) are utility messages and don't.
+- Admin: `/admin/settings/integrations/whatsapp`, `/admin/marketing/whatsapp` (campaigns, message log). Permissions `marketing.read` / `marketing.write`.
 
 ### Media
 

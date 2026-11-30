@@ -34,6 +34,7 @@ import {
   Users,
   Settings,
   TicketPercent,
+  Megaphone,
   Folder,
   Film,
   Truck,
@@ -243,6 +244,14 @@ const menuItems = [
   },
   { name: "Customers", href: "/admin/customers", icon: Users },
   { name: "Discounts", href: "/admin/discounts", icon: TicketPercent },
+  {
+    name: "Marketing",
+    href: "/admin/marketing/whatsapp",
+    icon: Megaphone,
+    subItems: [
+      { name: "WhatsApp messages", href: "/admin/marketing/whatsapp/messages" },
+    ],
+  },
   {
     name: "Content",
     href: "/admin/content",

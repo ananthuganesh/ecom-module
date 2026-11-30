@@ -29,7 +29,7 @@ export function recoveryTone(status) {
 
 export function channelTone(status) {
   const s = String(status || "").toLowerCase();
-  if (s === "sent") return "success";
+  if (s === "sent" || s === "delivered" || s === "read") return "success";
   if (s === "failed") return "danger";
   return "neutral";
 }
@@ -47,6 +47,21 @@ function nestedChannel(result, key) {
   if (!result || typeof result !== "object") return null;
   const nested = result[key];
   return nested && typeof nested === "object" ? nested : null;
+}
+
+const WHATSAPP_DELIVERY = { delivered: "Delivered", read: "Read", failed: "Failed" };
+
+/** WhatsApp reminder status; webhook delivery (Delivered / Read / Failed) wins over the send result. */
+export function whatsappStatus(row) {
+  const delivery = WHATSAPP_DELIVERY[String(row?.whatsappStatus || "").toLowerCase()];
+  if (delivery) return delivery;
+  const last = row?.recoveryLastResult;
+  const nested = channelFromResult(nestedChannel(last, "whatsapp"));
+  if (nested) return nested;
+  const stored = normalizeStoredStatus(row?.whatsappStatus);
+  if (stored) return stored;
+  if (row?.whatsappSentAt || last?.whatsappSentAt) return "Sent";
+  return "Not sent";
 }
 
 export function emailStatus(row) {
@@ -247,6 +262,21 @@ export function createAbandonedColumns() {
       header: "Email",
       cell: ({ row }) => {
         const status = emailStatus(row.original);
+        return (
+          <AdminStatusText tone={channelTone(status)} dot>
+            {status}
+          </AdminStatusText>
+        );
+      },
+    },
+    {
+      id: "whatsapp",
+      size: 108,
+      meta: { className: "w-[108px]" },
+      accessorFn: (row) => whatsappStatus(row),
+      header: "WhatsApp",
+      cell: ({ row }) => {
+        const status = whatsappStatus(row.original);
         return (
           <AdminStatusText tone={channelTone(status)} dot>
             {status}

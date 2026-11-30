@@ -155,8 +155,10 @@ async def cancel_order(
 
     try:
         from app.services import email_resend as email_svc
+        from app.services import whatsapp_notify
 
         user = await User.get(order.customerId) if order.customerId else None
+        result["whatsapp"] = await whatsapp_notify.notify_order_event_once("CANCELLED", order, user)
         result["email"] = await email_svc.notify_order_email_once("CANCELLED", order, user)
     except Exception as exc:
         print(f"[Cancel] Email failed for {order.id}: {exc}")

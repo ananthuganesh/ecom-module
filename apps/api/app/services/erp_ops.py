@@ -181,6 +181,8 @@ DEFAULT_ROLES = [
             "payments.write",
             "reports.read",
             "analytics.read",
+            "marketing.read",
+            "marketing.write",
         ],
     },
 ]

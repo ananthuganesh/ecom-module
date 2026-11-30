@@ -19,6 +19,7 @@ import { DataTable } from "@/components/ui/data-table";
 import {
   createAbandonedColumns,
   emailStatus,
+  whatsappStatus,
   recoveryStatus,
 } from "./columns";
 import { abandonedListKey, useAdminAbandonedStore } from "@/store/useAdminAbandonedStore";
@@ -70,6 +71,11 @@ function mapCheckoutToRow(checkout) {
       checkout.recoveryLastResult?.emailSentAt ||
       null,
     emailStatus: checkout.emailStatus || null,
+    whatsappSentAt:
+      checkout.whatsappSentAt ||
+      checkout.recoveryLastResult?.whatsappSentAt ||
+      null,
+    whatsappStatus: checkout.whatsappStatus || null,
   };
 }
 
@@ -273,6 +279,7 @@ export default function AbandonedCheckoutsPage() {
       "Phone",
       "Recovery",
       "Email status",
+      "WhatsApp status",
       "Items",
       "Total",
       "Recovery URL",
@@ -292,6 +299,7 @@ export default function AbandonedCheckoutsPage() {
         Phone: c.phone || "",
         Recovery: recoveryStatus(item),
         "Email status": emailStatus(item),
+        "WhatsApp status": whatsappStatus(item),
         Items: itemCount || items.length || 0,
         Total: Number(item.totalAmount || 0).toFixed(2),
         "Recovery URL": item.recoveryUrl || "",

@@ -283,6 +283,14 @@ async def _finalize_paid_order(order: Order, *, rz_payment_id: str, payment: dic
     except Exception as exc:
         print(f"[Notify] orderPaid: {exc}")
 
+    try:
+        from app.services import whatsapp_notify
+
+        wa_user = user or (await User.get(order.customerId) if order.customerId else None)
+        await whatsapp_notify.notify_order_event_once("CONFIRMED", order, wa_user)
+    except Exception as exc:
+        print(f"[Notify] WhatsApp orderPaid: {exc}")
+
 
 @router.get("/config")
 async def payment_config():

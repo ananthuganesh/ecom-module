@@ -2,8 +2,10 @@
 
 Each pass:
 1. marks unpaid gateway orders that went stale as abandoned (order_abandon);
-2. emails a cart-recovery link (Resend) for abandoned checkouts idle longer
-   than ABANDONED_MINUTES — once per checkout (``recoverySentAt``).
+2. sends a cart-recovery link for abandoned checkouts idle longer than the
+   configured delay (WhatsApp prefs ``abandoned.minutes``, default 15) — by
+   email (Resend) and WhatsApp, each when configured — once per checkout
+   (``recoverySentAt``).
 """
 
 from __future__ import annotations
@@ -43,13 +45,44 @@ async def send_recovery_email(checkout: AbandonedCheckout, user: User | None = N
     return await email_svc.notify_abandoned_cart_email(checkout, cart_link=cart_link, user=user)
 
 
+def _clean(result: dict[str, Any] | None) -> dict[str, Any]:
+    return {k: v for k, v in (result or {}).items() if k != "response"}
+
+
+def recovery_result(
+    previous: dict | None, *, email: dict[str, Any] | None, whatsapp: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Merge one send attempt into ``recoveryLastResult``; a channel not attempted keeps its old entry."""
+    prev = dict(previous or {})
+    now_iso = datetime.utcnow().isoformat()
+    out: dict[str, Any] = {}
+    for key, result in (("email", email), ("whatsapp", whatsapp)):
+        if result is not None:
+            out[key] = _clean(result)
+            if result.get("ok"):
+                out[f"{key}SentAt"] = now_iso
+            elif prev.get(f"{key}SentAt"):
+                out[f"{key}SentAt"] = prev[f"{key}SentAt"]
+        elif key in prev:
+            out[key] = prev[key]
+            if prev.get(f"{key}SentAt"):
+                out[f"{key}SentAt"] = prev[f"{key}SentAt"]
+    return out
+
+
 async def process_due_abandoned_recoveries() -> dict[str, Any]:
     from app.services import email_resend as email_svc
+    from app.services import whatsapp as wa
+    from app.services import whatsapp_notify
 
-    if not email_svc._resend_api_key():
+    prefs = await wa.get_prefs()
+    email_ready = bool(email_svc._resend_api_key())
+    wa_ready = wa.is_configured() and prefs["enabled"] and prefs["abandoned"]["enabled"]
+    if not email_ready and not wa_ready:
         return {"skipped": True, "reason": "not_configured"}
 
-    cutoff = datetime.utcnow() - timedelta(minutes=ABANDONED_MINUTES)
+    minutes = int(prefs["abandoned"].get("minutes") or ABANDONED_MINUTES)
+    cutoff = datetime.utcnow() - timedelta(minutes=minutes)
     rows = (
         await AbandonedCheckout.find(
             AbandonedCheckout.status == "abandoned",
@@ -67,34 +100,48 @@ async def process_due_abandoned_recoveries() -> dict[str, Any]:
         has_email = bool(str(details.get("email") or "").strip()) or bool(
             str(getattr(user, "email", None) or "").strip()
         )
-        if not has_email:
+        has_phone = bool(whatsapp_notify.checkout_phone(checkout, user))
+        if not (email_ready and has_email) and not (wa_ready and has_phone):
             skipped += 1
             continue
 
-        # Claim it first so a second worker doesn't send the same email.
+        # Claim it first so a second worker doesn't send the same reminder.
         checkout.recoverySentAt = datetime.utcnow()
         await checkout.save()
-        try:
-            result = await send_recovery_email(checkout, user)
-        except Exception as exc:
-            result = {"ok": False, "error": str(exc)[:300]}
 
-        now_iso = datetime.utcnow().isoformat()
-        checkout.recoveryLastResult = {
-            "email": {k: v for k, v in (result or {}).items() if k != "response"},
-            **({"emailSentAt": now_iso} if result.get("ok") else {}),
-        }
-        if result.get("ok"):
+        email_result: dict[str, Any] | None = None
+        wa_result: dict[str, Any] | None = None
+        if email_ready and has_email:
+            try:
+                email_result = await send_recovery_email(checkout, user)
+            except Exception as exc:
+                email_result = {"ok": False, "error": str(exc)[:300]}
+        if wa_ready and has_phone:
+            wa_result = await whatsapp_notify.send_abandoned(checkout, user)
+
+        checkout.recoveryLastResult = recovery_result(
+            checkout.recoveryLastResult, email=email_result, whatsapp=wa_result
+        )
+        results = [r for r in (email_result, wa_result) if r is not None]
+        if any(r.get("ok") for r in results):
             sent += 1
         else:
             checkout.recoverySentAt = None
-            if result.get("skipped"):
+            if all(r.get("skipped") for r in results):
                 skipped += 1
             else:
                 failed += 1
         await checkout.save()
 
-    return {"scanned": len(rows), "sent": sent, "failed": failed, "skipped": skipped, "cutoffMinutes": ABANDONED_MINUTES}
+    return {
+        "scanned": len(rows),
+        "sent": sent,
+        "failed": failed,
+        "skipped": skipped,
+        "cutoffMinutes": minutes,
+        "emailReady": email_ready,
+        "whatsappReady": wa_ready,
+    }
 
 
 async def abandoned_recovery_loop(stop_event: asyncio.Event) -> None:
@@ -111,7 +158,7 @@ async def abandoned_recovery_loop(stop_event: asyncio.Event) -> None:
         try:
             result = await process_due_abandoned_recoveries()
             if result.get("sent"):
-                print(f"[Recovery] Abandoned cart emails: {result}")
+                print(f"[Recovery] Abandoned cart reminders: {result}")
         except Exception as exc:
             print(f"[Recovery] Abandoned scan error: {exc}")
         try:

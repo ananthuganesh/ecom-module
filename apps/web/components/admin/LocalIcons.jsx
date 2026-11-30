@@ -11,6 +11,7 @@ import {
   Folder01Icon,
   Home01Icon,
   MailSend01Icon,
+  Megaphone01Icon,
   Notification01Icon,
   PaintBoardIcon,
   PolicyIcon,
@@ -23,6 +24,7 @@ import {
   TicketPercentIcon,
   UserGroupIcon,
   UserSettings01Icon,
+  WhatsappIcon,
 } from "@hugeicons/core-free-icons";
 
 function navIcon(icon, name) {
@@ -49,6 +51,8 @@ export const Film = navIcon(Film02Icon, "Film");
 export const Folder = navIcon(Folder01Icon, "Folder");
 /** Analytics */
 export const BarChart3 = navIcon(Analytics01Icon, "BarChart3");
+/** Marketing */
+export const Megaphone = navIcon(Megaphone01Icon, "Megaphone");
 /** Shipment */
 export const Truck = navIcon(DeliveryTruck01Icon, "Truck");
 /** Returns */
@@ -66,4 +70,5 @@ export const SettingsBell = navIcon(Notification01Icon, "SettingsBell");
 export const SettingsPolicies = navIcon(PolicyIcon, "SettingsPolicies");
 export const SettingsPayment = navIcon(CreditCardIcon, "SettingsPayment");
 export const SettingsEmailApi = navIcon(MailSend01Icon, "SettingsEmailApi");
+export const SettingsWhatsapp = navIcon(WhatsappIcon, "SettingsWhatsapp");
 export const SettingsSeoMarketing = navIcon(SeoIcon, "SettingsSeoMarketing");

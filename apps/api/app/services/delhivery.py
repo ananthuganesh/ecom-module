@@ -506,7 +506,9 @@ async def create_consignment(order: Order, user: User | None = None) -> dict:
         pass
     try:
         from app.services import email_resend as email_svc
+        from app.services import whatsapp_notify
 
+        await whatsapp_notify.notify_order_event_once("SHIPPED", order, user)
         await email_svc.notify_order_email_once("SHIPPED", order, user)
     except Exception as exc:  # noqa: BLE001
         print(f"[Notify] orderShipped: {exc}")
@@ -707,8 +709,10 @@ async def track_consignment(order: Order) -> dict:
         if mapped == "Delivered" and prev != "Delivered":
             try:
                 from app.services import email_resend as email_svc
+                from app.services import whatsapp_notify
 
                 user = await User.get(order.customerId) if order.customerId else None
+                await whatsapp_notify.notify_order_event_once("DELIVERED", order, user)
                 await email_svc.notify_order_email_once("DELIVERED", order, user)
             except Exception as exc:  # noqa: BLE001
                 print(f"[Notify] orderDelivered: {exc}")

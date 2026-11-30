@@ -1017,6 +1017,114 @@ class MediaAsset(Document):
         indexes = [IndexModel([("folder", 1), ("name", 1)])]
 
 
+class WhatsAppMessage(Document):
+    """One WhatsApp message, outbound (template we sent) or inbound (customer reply).
+
+    ``dedupeKey`` is the send-once claim: ``abandoned:<checkoutId>``,
+    ``order:<orderId>:<EVENT>``, ``campaign:<campaignId>:<phone>``. Insert first,
+    and a duplicate-key error means it was already sent.
+    """
+
+    model_config = ConfigDict(populate_by_name=True, arbitrary_types_allowed=True, extra="ignore")
+
+    direction: str = "out"  # out | in
+    kind: str = "test"  # abandoned | order | campaign | test | inbound
+    phone: str
+    recipientName: Optional[str] = None
+    wamid: Optional[str] = None
+    dedupeKey: Optional[str] = None
+    userId: Optional[Any] = None
+    campaignId: Optional[Any] = None
+    checkoutId: Optional[Any] = None
+    orderId: Optional[Any] = None
+    event: Optional[str] = None
+    templateName: Optional[str] = None
+    language: Optional[str] = None
+    # queued → sent → delivered → read; failed and cancelled are terminal; received = inbound
+    status: str = "queued"
+    attempts: int = 0
+    errorCode: Optional[int] = None
+    errorTitle: Optional[str] = None
+    text: Optional[str] = None
+    sentAt: Optional[datetime] = None
+    deliveredAt: Optional[datetime] = None
+    readAt: Optional[datetime] = None
+    failedAt: Optional[datetime] = None
+    createdAt: datetime = Field(default_factory=datetime.utcnow)
+    updatedAt: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "whatsappmessages"
+        indexes = [
+            # Partial, not sparse: queued rows carry wamid=None and sparse still indexes nulls.
+            IndexModel(
+                [("wamid", 1)],
+                name="wamid_1",
+                unique=True,
+                partialFilterExpression={"wamid": {"$type": "string"}},
+            ),
+            IndexModel(
+                [("dedupeKey", 1)],
+                name="dedupeKey_1",
+                unique=True,
+                partialFilterExpression={"dedupeKey": {"$type": "string"}},
+            ),
+            IndexModel([("campaignId", 1), ("status", 1)]),
+            IndexModel([("phone", 1), ("createdAt", -1)]),
+            IndexModel([("checkoutId", 1)], sparse=True),
+            IndexModel([("orderId", 1)], sparse=True),
+            IndexModel([("createdAt", -1)]),
+        ]
+
+
+class WhatsAppContact(Document):
+    """Per-phone WhatsApp state, so guests without an account can opt out too."""
+
+    phone: Indexed(str, unique=True)  # type: ignore[valid-type]  # digits with country code, e.g. 919876543210
+    name: Optional[str] = None
+    optedOut: bool = False
+    optedOutAt: Optional[datetime] = None
+    optOutSource: Optional[str] = None  # keyword | button | meta_131050 | admin
+    lastInboundAt: Optional[datetime] = None
+    lastInboundText: Optional[str] = None
+    createdAt: datetime = Field(default_factory=datetime.utcnow)
+    updatedAt: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "whatsappcontacts"
+        indexes = [IndexModel([("optedOut", 1)])]
+
+
+class WhatsAppCampaign(Document):
+    """A marketing template broadcast to a customer segment."""
+
+    name: str
+    templateName: str
+    language: str = "en"
+    # Body variables in order: {"source": "firstName" | "name" | "static", "value": "..."}
+    params: list[dict] = Field(default_factory=list)
+    headerMediaUrl: Optional[str] = None
+    buttonParam: Optional[str] = None
+    # {"segment": "all" | "ordered" | "never_ordered" | "ordered_within_days" | "inactive_days", "days": 30}
+    audience: dict = Field(default_factory=lambda: {"segment": "all"})
+    status: str = "draft"  # draft | scheduled | sending | completed | cancelled
+    scheduledAt: Optional[datetime] = None
+    pausedUntil: Optional[datetime] = None
+    counts: dict = Field(default_factory=lambda: {"total": 0, "sent": 0, "delivered": 0, "read": 0, "failed": 0})
+    createdBy: Optional[str] = None
+    startedAt: Optional[datetime] = None
+    completedAt: Optional[datetime] = None
+    createdAt: datetime = Field(default_factory=datetime.utcnow)
+    updatedAt: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "whatsappcampaigns"
+        indexes = [
+            IndexModel([("status", 1), ("scheduledAt", 1)]),
+            IndexModel([("createdAt", -1)]),
+        ]
+
+
 ALL_DOCUMENTS = [
     User,
     LoginOtp,
@@ -1047,4 +1155,7 @@ ALL_DOCUMENTS = [
     ReturnRequest,
     StockAlert,
     Review,
+    WhatsAppMessage,
+    WhatsAppContact,
+    WhatsAppCampaign,
 ]
