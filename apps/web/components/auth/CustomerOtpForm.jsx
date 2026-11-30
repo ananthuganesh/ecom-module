@@ -8,12 +8,12 @@ import { persistAuth } from "@/lib/persistAuth";
 import { userErrorMessage } from "@/lib/userMessage";
 import { cn } from "@/lib/utils";
 import { formatWait, retryAfterSeconds } from "@/lib/rateLimitWait";
+import { OTP_LENGTH, applyOtpEntry, enteredDigits, otpCode, otpDigits } from "@/lib/otpInput";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 const RESEND_COOLDOWN_SEC = 60;
-const OTP_LENGTH = 6;
 
 /** Problems with the typed email belong under the field, not in the form banner. */
 function isEmailProblem(err) {
@@ -41,7 +41,7 @@ export function OtpDigitInputs({
   idPrefix,
   autoFocus,
 }) {
-  const digits = Array.from({ length: OTP_LENGTH }, (_, i) => value[i] || "");
+  const digits = otpDigits(value);
   const refs = useRef([]);
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export function OtpDigitInputs({
   const setDigit = (index, digit) => {
     const next = digits.slice();
     next[index] = digit;
-    onChange(next.join(""));
+    onChange(otpCode(next));
   };
 
   const focusAt = (index) => {
@@ -61,27 +61,16 @@ export function OtpDigitInputs({
     el?.select?.();
   };
 
-  const handleChange = (index, raw) => {
-    const onlyDigits = String(raw || "").replace(/\D/g, "");
-    if (!onlyDigits) {
-      setDigit(index, "");
-      return;
-    }
-    // Paste / multi-digit into one box → fill forward
-    if (onlyDigits.length > 1) {
-      const next = digits.slice();
-      onlyDigits
-        .slice(0, OTP_LENGTH - index)
-        .split("")
-        .forEach((d, offset) => {
-          next[index + offset] = d;
-        });
-      onChange(next.join(""));
-      focusAt(Math.min(OTP_LENGTH - 1, index + onlyDigits.length));
-      return;
-    }
-    setDigit(index, onlyDigits);
-    if (index < OTP_LENGTH - 1) focusAt(index + 1);
+  const enter = (index, entered) => {
+    const { code, focus } = applyOtpEntry(value, index, entered);
+    onChange(code);
+    if (entered) focusAt(focus);
+  };
+
+  // Phones insert a pasted / SMS-autofilled code as text (often with no paste
+  // event), so a box can receive the whole code here, not just one digit.
+  const handleChange = (index, e) => {
+    enter(index, enteredDigits(digits[index], e.target.value, e.target.selectionStart));
   };
 
   const handleKeyDown = (index, e) => {
@@ -108,17 +97,12 @@ export function OtpDigitInputs({
   };
 
   const handlePaste = (index, e) => {
-    e.preventDefault();
-    const pasted = String(e.clipboardData.getData("text") || "")
-      .replace(/\D/g, "")
-      .slice(0, OTP_LENGTH);
+    const pasted = String(e.clipboardData?.getData("text") || "").replace(/\D/g, "");
+    // Nothing usable on the clipboard event: let the browser insert the text and
+    // handleChange pick it up.
     if (!pasted) return;
-    const next = Array.from({ length: OTP_LENGTH }, () => "");
-    pasted.split("").forEach((d, i) => {
-      next[i] = d;
-    });
-    onChange(next.join(""));
-    focusAt(Math.min(OTP_LENGTH - 1, pasted.length));
+    e.preventDefault();
+    enter(index, pasted);
   };
 
   return (
@@ -138,11 +122,10 @@ export function OtpDigitInputs({
           inputMode="numeric"
           autoComplete={index === 0 ? "one-time-code" : "off"}
           pattern="[0-9]*"
-          maxLength={1}
           value={digit}
           disabled={disabled}
           aria-label={`Digit ${index + 1}`}
-          onChange={(e) => handleChange(index, e.target.value)}
+          onChange={(e) => handleChange(index, e)}
           onKeyDown={(e) => handleKeyDown(index, e)}
           onPaste={(e) => handlePaste(index, e)}
           onFocus={(e) => e.target.select()}
