@@ -2,6 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   filterInStock,
+  heldOnlySizes,
+  heldStockMessage,
+  isOnlyHeld,
   isProductInStock,
   isProductSoldOut,
   productStock,
@@ -78,5 +81,37 @@ describe("filterInStock", () => {
     assert.deepEqual(filterInStock(null), []);
     assert.deepEqual(filterInStock(undefined), []);
     assert.deepEqual(filterInStock([]), []);
+  });
+});
+
+describe("held stock", () => {
+  const sizes = [
+    { size: "S", stock: 2, held: 1 },
+    { size: "M", stock: 0, held: 1 },
+    { size: "L", stock: 0, held: 0 },
+    { size: "XL", quantity: 0, held: 2 },
+  ];
+
+  it("lists only sizes with nothing to sell and something held", () => {
+    assert.deepEqual(heldOnlySizes(sizes), ["M", "XL"]);
+    assert.deepEqual(heldOnlySizes([{ size: "M", stock: 0 }]), []);
+    assert.deepEqual(heldOnlySizes(null), []);
+  });
+
+  it("tells a held product from a sold-out one", () => {
+    assert.equal(isOnlyHeld({ totalStock: 0, heldStock: 1 }), true);
+    assert.equal(isOnlyHeld({ totalStock: 0, heldStock: 0 }), false);
+    assert.equal(isOnlyHeld({ totalStock: 3, heldStock: 1 }), false);
+    assert.equal(isOnlyHeld({ variants: [{ quantity: 0 }], heldStock: 2 }), true);
+  });
+
+  it("words the note for one size, several, or none", () => {
+    assert.equal(
+      heldStockMessage(["M"]),
+      "Someone is checking out the last M. If they don’t buy it, it’ll be back in a few minutes."
+    );
+    assert.match(heldStockMessage(["S", "M", "XL"]), /last S, M and XL\. If they don’t buy them/);
+    assert.equal(heldStockMessage([]), "");
+    assert.match(heldStockMessage([], { sized: false }), /checking out the last one/);
   });
 });

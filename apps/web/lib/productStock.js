@@ -42,3 +42,44 @@ export function filterInStock(products) {
   if (!Array.isArray(products)) return [];
   return products.filter(isProductInStock);
 }
+
+/**
+ * Held stock: units sitting in someone's unpaid checkout. The hold lapses
+ * after a few minutes if they don't pay, so a size that's only held reads as
+ * "someone's checking out the last one", not a flat "sold out".
+ */
+function heldCount(row) {
+  const n = Number(row?.held ?? row?.heldStock ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Names of sizes with nothing left to sell but some held in a checkout. */
+export function heldOnlySizes(sizes) {
+  if (!Array.isArray(sizes)) return [];
+  return sizes
+    .filter((s) => s && Number(s.stock ?? s.quantity ?? 0) <= 0 && heldCount(s) > 0)
+    .map((s) => s.size);
+}
+
+/** A product without size options that's out only because it's held. */
+export function isOnlyHeld(product) {
+  return isProductSoldOut(product) && heldCount(product) > 0;
+}
+
+function joinSizes(names) {
+  if (names.length <= 1) return names[0] || "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** Shopper-facing note for held sizes, or "" when nothing is held. */
+export function heldStockMessage(sizeNames, { sized = true } = {}) {
+  const names = (sizeNames || []).filter(Boolean);
+  if (!sized) {
+    return "Someone is checking out the last one. If they don’t buy it, it’ll be back in a few minutes.";
+  }
+  if (!names.length) return "";
+  if (names.length === 1) {
+    return `Someone is checking out the last ${names[0]}. If they don’t buy it, it’ll be back in a few minutes.`;
+  }
+  return `Someone is checking out the last ${joinSizes(names)}. If they don’t buy them, they’ll be back in a few minutes.`;
+}

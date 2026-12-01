@@ -137,6 +137,7 @@ class Variant(MongoModel):
     customName: str = ""  # e.g. Material, Style
     customValue: str = ""
     quantity: int = 0
+    held: int = 0  # units in unpaid checkouts (set by stock.sync_product_stock)
     sku: Optional[str] = None
     barcode: Optional[str] = None
     images: list[str] = Field(default_factory=list)
@@ -187,6 +188,7 @@ class Product(Document):
     variants: list[Variant] = Field(default_factory=list)
     thumbnails: list[str] = Field(default_factory=list)
     totalStock: int = 0
+    heldStock: int = 0  # units in unpaid checkouts (set by stock.sync_product_stock)
     # Manual storefront position, lowest first. Products without one sort ahead
     # of ordered products, newest first, so a new arrival leads until placed.
     sortOrder: Optional[int] = None

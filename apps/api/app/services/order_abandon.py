@@ -11,8 +11,9 @@ from pymongo import ReturnDocument
 from app.documents import Order
 
 # Customers who leave Razorpay without paying → abandoned after this idle window.
-# Default 30m — aligned with STOCK_RESERVE_TTL_MINUTES. Separate from the
-# abandoned-cart email delay (abandoned_recovery.ABANDONED_MINUTES, 15).
+# Held orders are abandoned sooner, when the stock sweeper releases them
+# (STOCK_RESERVE_TTL_MINUTES, default 12). Separate from the abandoned-cart
+# email delay (abandoned_recovery.ABANDONED_MINUTES, 15).
 DEFAULT_ABANDONED_ORDER_MINUTES = 30
 ABANDONABLE_STATUSES = {"order placed"}
 PAID_LIKE = {"paid", "refunded", "partially_refunded", "refund_pending"}
@@ -49,7 +50,7 @@ def is_unpaid_gateway_candidate(order: Order) -> bool:
 async def mark_stale_unpaid_orders_abandoned(*, limit: int = 200) -> dict[str, Any]:
     """
     Mark unpaid online orders (customer exited payment gateway) as abandoned
-    once older than ABANDONED_ORDER_MINUTES (default 15).
+    once older than ABANDONED_ORDER_MINUTES (default 30).
     """
     minutes = abandoned_order_minutes()
     cutoff = datetime.utcnow() - timedelta(minutes=minutes)

@@ -16,7 +16,7 @@ import SafeImage from "@/components/SafeImage";
 import ProductCard from "@/components/storefront/ProductCard";
 import ProductDetailSkeleton from "@/components/ProductDetailSkeleton";
 import RecentlyViewed from "@/components/RecentlyViewed";
-import { filterInStock } from "@/lib/productStock";
+import { filterInStock, heldOnlySizes, heldStockMessage, isOnlyHeld } from "@/lib/productStock";
 import { estimateDeliveryWindow } from "@/lib/deliveryEstimate";
 import { productService } from "@/api";
 import { trackBeginCheckout, trackViewItem } from "@/lib/tracking";
@@ -243,6 +243,7 @@ export default function ProductDetailPage({ initialProduct = null, initialSimila
   }, [params?.id, addRecentlyViewed, initialProduct]);
 
   const sizes = useMemo(() => getProductSizeOptions(product), [product]);
+  const heldSizeNames = useMemo(() => heldOnlySizes(sizes), [sizes]);
 
   useEffect(() => {
     if (!sizes.length) {
@@ -1088,6 +1089,7 @@ export default function ProductDetailPage({ initialProduct = null, initialSimila
                 <div className="flex flex-wrap gap-1.5">
                   {sizes.map((size) => {
                     const unavailable = stockFor(size, 0) <= 0;
+                    const held = unavailable && heldSizeNames.includes(size.size);
                     const selected = selectedSize === size.size && !unavailable;
                     return (
                       <button
@@ -1096,9 +1098,11 @@ export default function ProductDetailPage({ initialProduct = null, initialSimila
                         disabled={unavailable}
                         onClick={() => setSelectedSize(size.size)}
                         aria-label={
-                          unavailable
-                            ? `${size.size} sold out`
-                            : `Select size ${size.size}`
+                          held
+                            ? `${size.size} is in someone's checkout`
+                            : unavailable
+                              ? `${size.size} sold out`
+                              : `Select size ${size.size}`
                         }
                         className={`relative min-w-10 overflow-hidden rounded-md border px-3 py-2 text-xs font-semibold transition ${
                           selected
@@ -1123,10 +1127,22 @@ export default function ProductDetailPage({ initialProduct = null, initialSimila
                     );
                   })}
                 </div>
+                {heldSizeNames.length ? (
+                  <p className="mt-2.5 text-[12px] leading-snug text-gray-600">
+                    {heldStockMessage(heldSizeNames)}
+                  </p>
+                ) : null}
                 <BackInStockNotify productId={product?._id} sizes={sizes} />
               </div>
             ) : !inStock ? (
-              <BackInStockNotify productId={product?._id} soldOut />
+              <>
+                {isOnlyHeld(product) ? (
+                  <p className="mt-2.5 text-[12px] leading-snug text-gray-600">
+                    {heldStockMessage([], { sized: false })}
+                  </p>
+                ) : null}
+                <BackInStockNotify productId={product?._id} soldOut />
+              </>
             ) : null}
 
             <ProductOffers productId={product?._id} initialOffers={initialOffers} />

@@ -13,9 +13,15 @@ from app.documents import Order, OrderItem, Product, Setting, User
 from app.serializers import doc_to_dict, remap_order
 from app.services import erp_ops
 from app.services.attribution import sanitize_attribution
+from app.services.checkout_holds import (
+    MAX_QTY_PER_LINE,
+    enforce_ip_hold_cap,
+    hold_ip,
+    release_shopper_holds,
+)
 from app.services.fulfillment import process_full_order_flow
 from app.services.order_address import OrderAddressBody
-from app.services.rate_limit import rate_limit_dependency
+from app.services.rate_limit import client_ip, rate_limit_dependency
 from app.services.shipping_settings import get_shipping_settings, rate_for_zip
 from app.services.stock import apply_order_commitments, reserve_order_stock
 from app.services.store_settings import ensure_payment_method_enabled
@@ -210,9 +216,15 @@ async def priced_order_items(order_items: list[dict]) -> list[OrderItem]:
         product = await Product.get(ObjectId(pid)) if pid and ObjectId.is_valid(str(pid)) else None
         if not product:
             raise HTTPException(status_code=404, detail=f"Product not found: {pid}")
-        qty = int(oi.get("qty") or 1)
-        if qty <= 0 or qty > 50:
-            raise HTTPException(status_code=400, detail="Item quantity must be between 1 and 50")
+        try:
+            qty = int(oi.get("qty") or 1)
+        except (TypeError, ValueError):
+            qty = 0
+        if qty <= 0 or qty > MAX_QTY_PER_LINE:
+            raise HTTPException(
+                status_code=400,
+                detail=f"You can buy up to {MAX_QTY_PER_LINE} of each item per order.",
+            )
         color = oi.get("color") or ""
         size = oi.get("size") or ""
         # Only persist axes this product actually sells on its variants
@@ -282,6 +294,12 @@ async def place_pending_order(body: dict, user: User | None, request: Request) -
     """
     if user is None and str(body.get("checkoutMode") or "").lower() != "magic":
         raise HTTPException(status_code=401, detail="Not authorized, no token")
+    # One open hold per shopper: a new checkout frees their older one first, so
+    # a changed cart can take the units the old checkout was holding.
+    guest_id = str(body.get("guestId") or "").strip()
+    await release_shopper_holds(customer_id=user.id if user else None, guest_id=guest_id)
+    holder_ip = hold_ip(client_ip(request)) if request is not None else None
+    await enforce_ip_hold_cap(holder_ip)
     items = await priced_order_items(body.get("orderItems") or [])
 
     subtotal = sum(i.price * i.quantity for i in items)
@@ -399,11 +417,8 @@ async def place_pending_order(body: dict, user: User | None, request: Request) -
             ),
             **({"autoGoodsDiscount": discount} if magic else {}),
             **({} if magic else {"deliveryFee": delivery}),
-            **(
-                {"guestId": str(body.get("guestId")).strip()}
-                if body.get("guestId")
-                else {}
-            ),
+            **({"guestId": guest_id} if guest_id else {}),
+            **({"holdIp": holder_ip} if holder_ip else {}),
             **({"browserContext": browser_context} if browser_context else {}),
         },
         shippingStatus="Payment Pending",

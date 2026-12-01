@@ -3,18 +3,32 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from datetime import datetime, timedelta
 from typing import Any
 
 from app.documents import Order
 from app.services.stock import release_order_stock
 
-STOCK_RESERVE_TTL_MINUTES = 30
+# How long an unpaid checkout holds its stock. Short, because opening /checkout
+# holds the last unit and everyone else sees it sold out meanwhile. A payment
+# that lands after the release is still safe: ensure_stock_for_payment holds the
+# stock again, or refunds when someone else bought it.
+DEFAULT_STOCK_RESERVE_TTL_MINUTES = 12
 PAID_LIKE = {"paid", "refunded", "partially_refunded", "refund_pending"}
 
 
+def stock_reserve_ttl_minutes() -> int:
+    raw = (os.environ.get("STOCK_RESERVE_TTL_MINUTES") or "").strip()
+    try:
+        minutes = int(raw) if raw else DEFAULT_STOCK_RESERVE_TTL_MINUTES
+    except (TypeError, ValueError):
+        minutes = DEFAULT_STOCK_RESERVE_TTL_MINUTES
+    return max(5, min(minutes, 60))
+
+
 async def release_expired_stock_reservations(*, limit: int = 200) -> dict[str, Any]:
-    cutoff = datetime.utcnow() - timedelta(minutes=STOCK_RESERVE_TTL_MINUTES)
+    cutoff = datetime.utcnow() - timedelta(minutes=stock_reserve_ttl_minutes())
     # reservedAt stored as ISO string — also match by createdAt as fallback
     candidates = (
         await Order.find(

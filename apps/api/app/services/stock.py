@@ -139,13 +139,20 @@ async def sync_product_stock(product_id: str) -> Product | None:
         for b in balances
         if b.variantSku
     }
+    # Units in unpaid checkouts: the storefront shows "in someone's bag" rather
+    # than "sold out" while a size is only held, since the hold may lapse.
+    held_by_sku: dict[str, int] = {}
+    for b in balances:
+        held_by_sku[b.variantSku or ""] = held_by_sku.get(b.variantSku or "", 0) + max(0, int(b.reserved or 0))
 
     for v in product.variants or []:
         sku = (v.sku or "").strip()
         if sku and sku in by_sku:
             v.quantity = max(0, by_sku[sku])
+        v.held = held_by_sku.get(sku, 0) if sku else 0
 
     product.totalStock = total
+    product.heldStock = sum(held_by_sku.values())
     product.updatedAt = datetime.utcnow()
     await product.save()
     return product
@@ -208,7 +215,8 @@ async def apply_catalog_quantities_to_ledger(
             created_by=created_by,
         )
 
-    return await Product.get(product.id)
+    # Always re-sync: the form's copy of variants carries no held counts.
+    return await sync_product_stock(pid)
 
 
 async def reserve_stock(

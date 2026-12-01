@@ -215,9 +215,11 @@ export default function ProductCard({
                               : "border-[#e5e5e5] bg-white text-[#131814] hover:border-[#131814] hover:bg-[#131814] hover:text-white"
                         }`}
                         aria-label={
-                          outOfStock
-                            ? `${sizeLabel} sold out`
-                            : `Add size ${sizeLabel} to cart`
+                          outOfStock && Number(sizeObj.held) > 0
+                            ? `${sizeLabel} is in someone's checkout`
+                            : outOfStock
+                              ? `${sizeLabel} sold out`
+                              : `Add size ${sizeLabel} to cart`
                         }
                       >
                         <span className="relative z-[1]">
@@ -385,9 +387,11 @@ export default function ProductCard({
                         role="radio"
                         aria-checked={selected}
                         aria-label={
-                          outOfStock
-                            ? `${sizeLabel} sold out`
-                            : `Size ${sizeLabel}`
+                          outOfStock && Number(sizeObj.held) > 0
+                            ? `${sizeLabel} is in someone's checkout`
+                            : outOfStock
+                              ? `${sizeLabel} sold out`
+                              : `Size ${sizeLabel}`
                         }
                         onClick={() =>
                           !outOfStock && setSelectedSize(sizeLabel)
