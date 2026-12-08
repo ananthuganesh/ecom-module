@@ -44,22 +44,22 @@ export const metadata = {
       "https://urbanaana.com").replace(/\/$/, "")
   ),
     title: {
-      default: "URBAN AANA | Premium Streetwear",
+      default: "URBAN AANA | Oversized T-Shirts & Kerala Streetwear",
       template: "%s | Urban Aana",
     },
-    description: "Official online store for the URBAN AANA tribe. Premium streetwear shipped across India.",
+    description: "Shop oversized t-shirts and streetwear inspired by Kerala culture from URBAN AANA, a Thiruvananthapuram brand. Shipped across India.",
   openGraph: {
     type: "website",
     locale: "en_IN",
     siteName: "Urban Aana",
-    title: "URBAN AANA | Premium Streetwear",
-    description: "Official online store for the URBAN AANA tribe.",
+    title: "URBAN AANA | Oversized T-Shirts & Kerala Streetwear",
+    description: "Shop oversized t-shirts and streetwear inspired by Kerala culture from URBAN AANA, a Thiruvananthapuram brand. Shipped across India.",
     images: [HERO_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "URBAN AANA | Premium Streetwear",
-    description: "Official online store for the URBAN AANA tribe.",
+    title: "URBAN AANA | Oversized T-Shirts & Kerala Streetwear",
+    description: "Shop oversized t-shirts and streetwear inspired by Kerala culture from URBAN AANA, a Thiruvananthapuram brand. Shipped across India.",
     images: [HERO_OG_IMAGE.url],
   },
 };
