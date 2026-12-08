@@ -185,7 +185,7 @@ export default function ProductCard({
               <WishlistButton
                 product={product}
                 iconSize={16}
-                className="absolute top-1.5 right-1.5 z-20 inline-flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] transition-opacity hover:opacity-80 lg:top-3 lg:right-3"
+                className="absolute top-0.5 right-0.5 z-20 inline-flex items-center justify-center p-1 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] transition-opacity hover:opacity-80 lg:top-2 lg:right-2"
               />
 
               {!isOutOfStock && availableSizes.length > 0 ? (
@@ -259,7 +259,7 @@ export default function ProductCard({
               {title}
             </h3>
             {productType ? (
-              <p className="w-full truncate text-[10px] font-medium text-[#8a8f93] lg:text-xs">
+              <p className="w-full truncate text-[10px] font-medium text-[#6b7075] lg:text-xs">
                 {productType}
               </p>
             ) : null}
@@ -268,7 +268,7 @@ export default function ProductCard({
                 ₹{formatInr(price)}
               </span>
               {compareAt ? (
-                <span className="shrink-0 text-[9px] font-medium tabular-nums text-[#afb2b4] line-through lg:text-sm">
+                <span className="shrink-0 text-[9px] font-medium tabular-nums text-[#70757a] line-through lg:text-sm">
                   ₹{formatInr(compareAt)}
                 </span>
               ) : null}
@@ -283,7 +283,7 @@ export default function ProductCard({
 
         <div className="flex border-t-[0.5px] border-[#c9cbcc]">
           {isOutOfStock ? (
-            <div className="flex flex-1 items-center justify-center p-2 text-[11px] font-semibold tracking-wide text-[#afb2b4] uppercase lg:p-4 lg:text-sm">
+            <div className="flex flex-1 items-center justify-center p-2 text-[11px] font-semibold tracking-wide text-[#70757a] uppercase lg:p-4 lg:text-sm">
               Out of stock
             </div>
           ) : (
@@ -335,7 +335,7 @@ export default function ProductCard({
 
               <div className="pr-8">
                 {productType ? (
-                  <p className="mb-1 text-[10px] font-medium tracking-[0.08em] text-[#8a8f93] uppercase">
+                  <p className="mb-1 text-[10px] font-medium tracking-[0.08em] text-[#6b7075] uppercase">
                     {productType}
                   </p>
                 ) : null}
@@ -350,7 +350,7 @@ export default function ProductCard({
                     ₹{formatInr(price)}
                   </span>
                   {compareAt ? (
-                    <span className="text-[11px] font-medium text-[#afb2b4] line-through sm:text-sm">
+                    <span className="text-[11px] font-medium text-[#70757a] line-through sm:text-sm">
                       ₹{formatInr(compareAt)}
                     </span>
                   ) : null}
@@ -365,7 +365,7 @@ export default function ProductCard({
               <div>
                 <p
                   id={`size-picker-label-${id}`}
-                  className="mb-2 text-[10px] font-semibold tracking-[0.12em] text-[#8a8f93] uppercase"
+                  className="mb-2 text-[10px] font-semibold tracking-[0.12em] text-[#6b7075] uppercase"
                 >
                   Size
                 </p>

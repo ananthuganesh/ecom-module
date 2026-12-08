@@ -97,7 +97,6 @@ function VideoCell({ src, poster, alt, active, onPlayRequest }) {
         ref={videoRef}
         src={armed ? src : undefined}
         className="absolute inset-0 h-full w-full rounded-lg object-cover lg:rounded-xl"
-        poster={poster}
         playsInline
         preload="none"
         aria-hidden
