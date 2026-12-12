@@ -337,12 +337,15 @@ async def test_prepare_refuses_an_undeliverable_address(deliverable):
 
 
 class _FakeRazorpay:
-    def __init__(self, *, rz_order, payment):
+    def __init__(self, *, rz_order, payment, order_payments=None):
         rz = self
 
         class _Orders:
             def fetch(self, _id):
                 return rz.rz_order
+
+            def payments(self, _id):
+                return {"items": rz.order_payments}
 
         class _Payments:
             def fetch(self, _id):
@@ -350,6 +353,7 @@ class _FakeRazorpay:
 
         self.rz_order = rz_order
         self.payment = payment
+        self.order_payments = order_payments or []
         self.order = _Orders()
         self.payment_api = _Payments()
 
@@ -385,8 +389,8 @@ def verify_env(monkeypatch, deliverable):
     monkeypatch.setattr(payments, "_finalize_paid_order", fake_finalize)
     monkeypatch.setattr(payments, "_auto_refund_razorpay_payment", fake_refund)
 
-    def install(rz_order, payment):
-        fake = _FakeRazorpay(rz_order=rz_order, payment=payment)
+    def install(rz_order, payment, order_payments=None):
+        fake = _FakeRazorpay(rz_order=rz_order, payment=payment, order_payments=order_payments)
         monkeypatch.setattr(razorpay, "Client", fake.client)
 
     return install, finalized, refunds
@@ -867,3 +871,177 @@ async def test_start_never_reuses_another_shoppers_pending_order(start_env):
     anonymous = (await _start({"orderItems": items})).json()["localOrderId"]
 
     assert len({mine, theirs, anonymous}) == 3
+
+
+# ---------------------------------------------------------------- payment recovery
+
+
+def _signed(rz_order_id="order_RZ1", payment_id="pay_1") -> dict:
+    signature = hmac.new(KEY_SECRET.encode(), f"{rz_order_id}|{payment_id}".encode(), hashlib.sha256).hexdigest()
+    return {"razorpay_order_id": rz_order_id, "razorpay_payment_id": payment_id, "razorpay_signature": signature}
+
+
+async def _verify_magic(order: Order, rz_order_id="order_RZ1"):
+    from app.routers import magic_checkout as magic_router
+
+    return await magic_router.verify({**_signed(rz_order_id), "localOrderId": str(order.id)}, None, None)
+
+
+async def _txn(order: Order, rz_order_id="order_RZ1", amount=219800, status="created"):
+    await PaymentTransaction(
+        orderId=order.id, userId=order.customerId, razorpayOrderId=rz_order_id, amountInPaise=amount, status=status
+    ).insert()
+
+
+@pytest.mark.usefixtures("db")
+async def test_magic_verify_reports_an_authorized_payment_as_pending(verify_env):
+    install, finalized, refunds = verify_env
+    order = await _magic_order(razorpayOrderId="order_RZ1")
+    await _txn(order)
+    install(_rz_order(), {"id": "pay_1", "status": "authorized", "amount": 224700, "order_id": "order_RZ1"})
+
+    res = await _verify_magic(order)
+
+    assert res.status_code == 202
+    assert finalized == [] and refunds == []
+    txn = await PaymentTransaction.find_one(PaymentTransaction.razorpayOrderId == "order_RZ1")
+    assert txn.status == "created"
+
+
+@pytest.mark.usefixtures("db")
+async def test_standard_verify_reports_an_authorized_payment_as_pending(verify_env):
+    install, finalized, _ = verify_env
+    user = User(name="Buyer", email="buyer@example.com")
+    await user.insert()
+    order = await _magic_order(customerId=user.id, transactionDetails={})
+    install(_rz_order(), {"id": "pay_1", "status": "authorized", "amount": 219800, "order_id": "order_RZ1"})
+
+    res = await _verify(order, user, 219800)
+
+    assert res.status_code == 202
+    assert finalized == []
+    txn = await PaymentTransaction.find_one(PaymentTransaction.razorpayOrderId == "order_RZ1")
+    assert txn.status == "created"
+
+
+@pytest.mark.usefixtures("db")
+async def test_magic_verify_accepts_a_payment_on_an_earlier_razorpay_order(verify_env):
+    """Reopening the popup moved the order to order_RZ2; the UPI payment landed on order_RZ1."""
+    install, finalized, refunds = verify_env
+    await _shipping_rates(rest=49)
+    order = await _magic_order(razorpayOrderId="order_RZ2")
+    await _txn(order, "order_RZ1", status="superseded")
+    await _txn(order, "order_RZ2")
+    install(_rz_order(), {"id": "pay_1", "status": "captured", "amount": 224700, "order_id": "order_RZ1"})
+
+    res = await _verify_magic(order, "order_RZ1")
+
+    assert res["success"] is True
+    assert finalized == ["pay_1"] and refunds == []
+
+
+@pytest.mark.usefixtures("db")
+async def test_magic_verify_explains_a_refunded_order(verify_env):
+    install, finalized, _ = verify_env
+    order = await _magic_order(
+        razorpayOrderId="order_RZ1",
+        paymentStatus="refunded",
+        transactionDetails={"checkout": "magic", "refundReason": "stock_unavailable_at_capture"},
+    )
+    await _txn(order)
+    install(_rz_order(), {"id": "pay_1", "status": "captured", "amount": 224700, "order_id": "order_RZ1"})
+
+    with pytest.raises(HTTPException) as exc:
+        await _verify_magic(order)
+
+    assert exc.value.status_code == 409
+    assert "sold out" in exc.value.detail and "refunded" in exc.value.detail
+    assert finalized == []
+
+
+@pytest.mark.usefixtures("db")
+async def test_status_settles_a_captured_payment_the_webhook_missed(verify_env, monkeypatch):
+    install, _, refunds = verify_env
+    await _shipping_rates(rest=49)
+    order = await _magic_order(razorpayOrderId="order_RZ1")
+    await _txn(order)
+    settled: list[str] = []
+
+    async def finalize(order, *, rz_payment_id, payment, user=None):
+        settled.append(rz_payment_id)
+        order.paymentStatus = "paid"
+        await order.save()
+
+    monkeypatch.setattr(payments, "_finalize_paid_order", finalize)
+    install(
+        _rz_order(),
+        {},
+        order_payments=[
+            {"id": "pay_0", "status": "failed", "amount": 224700, "order_id": "order_RZ1"},
+            {"id": "pay_1", "status": "captured", "amount": 224700, "order_id": "order_RZ1"},
+        ],
+    )
+
+    reply = await payments.payment_status({"localOrderId": str(order.id), "razorpayOrderId": "order_RZ1"}, None)
+
+    assert reply["state"] == "paid"
+    assert reply["order"]["_id"] == str(order.id) and "shippingAddress" not in reply["order"]
+    assert settled == ["pay_1"] and refunds == []
+
+
+@pytest.mark.usefixtures("db")
+async def test_status_waits_while_the_payment_is_only_authorized(verify_env):
+    install, finalized, _ = verify_env
+    order = await _magic_order(razorpayOrderId="order_RZ1")
+    await _txn(order)
+    install(_rz_order(), {}, order_payments=[{"id": "pay_1", "status": "authorized", "amount": 224700}])
+
+    reply = await payments.payment_status({"localOrderId": str(order.id), "razorpayOrderId": "order_RZ1"}, None)
+
+    assert reply["state"] == "pending" and reply["paymentSeen"] is True
+    assert finalized == []
+
+
+@pytest.mark.usefixtures("db")
+async def test_status_reports_a_refund_without_asking_razorpay(verify_env):
+    install, _, _ = verify_env
+    order = await _magic_order(
+        razorpayOrderId="order_RZ1",
+        paymentStatus="refund_pending",
+        transactionDetails={"checkout": "magic", "refundReason": "stock_unavailable_at_capture"},
+    )
+    await _txn(order)
+    install(None, None)  # any Razorpay call would fail on None
+
+    reply = await payments.payment_status({"localOrderId": str(order.id), "razorpayOrderId": "order_RZ1"}, None)
+
+    assert reply["state"] == "refunded"
+    assert "being processed" in reply["message"]
+
+
+@pytest.mark.usefixtures("db")
+async def test_status_needs_a_razorpay_order_opened_for_this_order(verify_env):
+    install, _, _ = verify_env
+    order = await _magic_order(razorpayOrderId="order_RZ1")
+    other = await _magic_order(razorpayOrderId="order_OTHER")
+    await _txn(other, "order_OTHER")
+    install(_rz_order(), {})
+
+    with pytest.raises(HTTPException) as exc:
+        await payments.payment_status({"localOrderId": str(order.id), "razorpayOrderId": "order_OTHER"}, None)
+    assert exc.value.status_code == 404
+
+
+@pytest.mark.usefixtures("db")
+async def test_finalize_records_the_razorpay_order_that_was_paid(monkeypatch):
+    async def noop(*args, **kwargs):
+        return None
+
+    for name in ("ensure_stock_for_payment", "apply_order_commitments", "assign_order_number", "process_full_order_flow"):
+        monkeypatch.setattr(payments, name, noop)
+    order = await _magic_order(razorpayOrderId="order_RZ2")
+
+    await payments._finalize_paid_order(order, rz_payment_id="pay_1", payment={"id": "pay_1", "order_id": "order_RZ1"})
+
+    saved = await Order.get(order.id)
+    assert saved.paymentStatus == "paid" and saved.razorpayOrderId == "order_RZ1"

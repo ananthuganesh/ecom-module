@@ -6,6 +6,7 @@ import ClarityClient from "@/components/ClarityClient";
 import { metaPixelBootstrap, normalizeMetaPixelId } from "@/lib/metaPixel";
 import TrackingUser from "@/components/TrackingUser";
 import CustomerSessionSync from "@/components/CustomerSessionSync";
+import PendingPaymentWatcher from "@/components/PendingPaymentWatcher";
 import AttributionCapture from "@/components/AttributionCapture";
 import StorefrontShell from "@/components/storefront/StorefrontShell";
 import { HERO_OG_IMAGE } from "@/components/storefront/heroSlides";
@@ -108,6 +109,7 @@ export default function RootLayout({ children }) {
         <ClarityClient projectId={clarityId} />
         <TrackingUser />
         <CustomerSessionSync />
+        <PendingPaymentWatcher />
         <AttributionCapture />
         <StorefrontShell>{children}</StorefrontShell>
       </body>

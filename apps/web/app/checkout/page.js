@@ -35,7 +35,13 @@ import { getAttributionSnapshot } from "@/lib/attribution";
 import { persistAuth } from "@/lib/persistAuth";
 import { userErrorMessage } from "@/lib/userMessage";
 import { clearCopiedCoupon, readCopiedCoupon } from "@/lib/copiedCoupon";
-import { loadRazorpayScript, openMagicCheckout, startMagicCheckout } from "@/lib/magicCheckout";
+import {
+  confirmCheckoutPayment,
+  loadRazorpayScript,
+  openMagicCheckout,
+  startMagicCheckout,
+} from "@/lib/magicCheckout";
+import { rememberPendingPayment } from "@/lib/pendingPayment";
 import Collapse from "@/components/storefront/Collapse";
 
 const INPUT =
@@ -345,6 +351,8 @@ function CheckoutPageContent() {
   const [showCouponPanel, setShowCouponPanel] = useState(false);
   const [isCouponLoading, setIsCouponLoading] = useState(false);
   const [pendingOrderId, setPendingOrderId] = useState(null);
+  // Razorpay says paid; waiting for our side to confirm it.
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const [marketingOptIn, setMarketingOptIn] = useState(true);
   const [deliveryMode, setDeliveryMode] = useState("new"); // "saved" | "new"
@@ -910,33 +918,37 @@ function CheckoutPageContent() {
       description: `Order #${String(localOrderId).slice(-8)}`,
       order_id: rzOrderId,
       handler: async (response) => {
-        try {
-          setLoading(true);
-          const verification = {
-            razorpayOrderId: response.razorpay_order_id || rzOrderId,
-            razorpayPaymentId: response.razorpay_payment_id,
-            razorpaySignature: response.razorpay_signature,
-            localOrderId,
-          };
-          await paymentService.verifyPayment(verification);
-          if (isBuyNow) clearBuyNow();
-          else removeItems(availableItems);
-          clearCopiedCoupon();
-          stashPurchaseEvent({
-            transactionId: localOrderId,
-            value: totalPrice,
-            items: availableItems,
-            coupon: appliedCoupon?.code || "",
-          });
-          router.push(`/checkout/success?orderId=${localOrderId}`);
-        } catch (verifyError) {
-          console.error("Verification failed:", verifyError);
-          setPaymentError(
-            "Payment verification failed. If your money was deducted, please contact support with Order ID: " +
-              localOrderId
-          );
+        setLoading(true);
+        setPaymentError("");
+        const paidRzOrderId = response.razorpay_order_id || rzOrderId;
+        const outcome = await confirmCheckoutPayment({
+          localOrderId,
+          razorpayOrderId: paidRzOrderId,
+          onConfirming: () => setConfirmingPayment(true),
+          verify: () =>
+            paymentService.verifyPayment({
+              razorpayOrderId: paidRzOrderId,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              localOrderId,
+            }),
+        });
+        setConfirmingPayment(false);
+        if (!outcome.paid) {
+          setPaymentError(outcome.message);
           setLoading(false);
+          return;
         }
+        if (isBuyNow) clearBuyNow();
+        else removeItems(availableItems);
+        clearCopiedCoupon();
+        stashPurchaseEvent({
+          transactionId: localOrderId,
+          value: totalPrice,
+          items: availableItems,
+          coupon: appliedCoupon?.code || "",
+        });
+        router.push(`/checkout/success?orderId=${localOrderId}`);
       },
       prefill: {
         name: formData.name || userInfo?.name || "",
@@ -949,10 +961,17 @@ function CheckoutPageContent() {
           setLoading(false);
           setPaymentError("Payment cancelled. You can try again below.");
           // Do not release stock. UPI apps dismiss this modal while payment
-          // is still completing; the 30-minute TTL drops unpaid holds.
+          // is still completing; unpaid holds lapse after the 12-minute TTL,
+          // and PendingPaymentWatcher picks up a payment that lands later.
         },
       },
     };
+    rememberPendingPayment({
+      localOrderId,
+      razorpayOrderId: rzOrderId,
+      source: isBuyNow ? "buyNow" : "cart",
+      items: availableItems,
+    });
     const rzp = new window.Razorpay(options);
     rzp.on("payment.failed", (response) => {
       const err = response?.error || {};
@@ -1126,12 +1145,15 @@ function CheckoutPageContent() {
       paymentData,
       items: availableItems,
       fallbackValue: totalPrice,
+      source: isBuyNow ? "buyNow" : "cart",
+      onConfirming: () => setConfirmingPayment(true),
       onPaid: (localOrderId) => {
         if (isBuyNow) clearBuyNow();
         else removeItems(availableItems);
         router.push(`/checkout/success?orderId=${localOrderId}`);
       },
       onError: (message) => {
+        setConfirmingPayment(false);
         setPaymentError(message);
         setLoading(false);
       },
@@ -1538,7 +1560,9 @@ function CheckoutPageContent() {
                 className="flex w-full items-center justify-center gap-2 rounded-md bg-[#222222] py-3.5 text-[15px] font-semibold text-white hover:bg-[#000000] disabled:opacity-50"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {loading
+                {confirmingPayment
+                  ? "Confirming your payment…"
+                  : loading
                   ? "Processing…"
                   : pendingOrderId
                     ? "Retry payment"

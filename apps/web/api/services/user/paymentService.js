@@ -35,6 +35,13 @@ export const paymentService = {
   verifyMagicPayment: (data) => client.post(e.magicVerify, data).then((res) => res.data),
 
   /**
+   * Where a payment stands, asked of Razorpay by the server (no login needed).
+   * Settles a captured payment the webhook hasn't. { localOrderId, razorpayOrderId }
+   * → { state: "paid" | "pending" | "refunded" | "failed", message?, order }
+   */
+  checkPaymentStatus: (data) => client.post(e.status, data).then((res) => res.data),
+
+  /**
    * Record Razorpay modal dismiss. Does not drop the stock hold (UPI can
    * still capture after the modal closes). Unpaid holds expire via TTL.
    */

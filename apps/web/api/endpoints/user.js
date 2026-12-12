@@ -48,6 +48,7 @@ const razorpay = {
   config: "payments/config",
   magicStart: "payments/magic/start",
   magicVerify: "payments/magic/verify",
+  status: "payments/status",
 };
 
 export const userEndpoints = { users, products, collections, orders, razorpay };

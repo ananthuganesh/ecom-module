@@ -4,11 +4,21 @@
  * start → POST /api/payments/magic/start (creates or reuses the pending order)
  * open  → Razorpay's one-click popup (phone, address, coupon, payment)
  * paid  → POST /api/payments/magic/verify, purchase event, then the caller redirects
+ *
+ * If verify fails or says "pending", confirmCheckoutPayment asks
+ * /api/payments/status until Razorpay settles it; lib/pendingPayment.js keeps
+ * the payment so it is picked up again if the tab reloads mid-payment.
  */
 import { paymentService } from "@/api";
 import { getAttributionSnapshot } from "@/lib/attribution";
 import { clearCopiedCoupon, readCopiedCoupon } from "@/lib/copiedCoupon";
 import { ensureGuestId, toMagicOrderItems } from "@/lib/magicOrderItems";
+import {
+  clearPendingPayment,
+  rememberPendingPayment,
+  unsettledPaymentMessage,
+  waitForPayment,
+} from "@/lib/pendingPayment";
 import { stashPurchaseEvent, trackAddPaymentInfo } from "@/lib/tracking";
 import { userErrorMessage } from "@/lib/userMessage";
 
@@ -67,12 +77,57 @@ export async function startMagicCheckout({ items, localOrderId = null }) {
 }
 
 /**
- * Open the one-click popup for a started order.
- * onPaid(localOrderId) after the payment is verified; onError(message) for
- * failures; onDismiss() when the shopper closes the popup. `fallbackValue` is
- * the purchase value reported if the server doesn't return the paid total.
+ * Confirm a payment Razorpay reported as done: verify(), and when that throws
+ * or says "pending", ask the server (which asks Razorpay) until it settles.
+ * Resolves to { paid: true, order } or { paid: false, state, message }.
+ * onConfirming() fires once if we have to wait.
  */
-export function openMagicCheckout({ paymentData, items, fallbackValue = 0, onPaid, onError, onDismiss }) {
+export async function confirmCheckoutPayment({ localOrderId, razorpayOrderId, verify, onConfirming }) {
+  let verifyError = null;
+  try {
+    const verified = await verify();
+    if (verified?.success) {
+      clearPendingPayment({ localOrderId });
+      return { paid: true, order: verified.order || {} };
+    }
+  } catch (err) {
+    console.error("Verification failed:", err);
+    verifyError = err;
+  }
+  onConfirming?.();
+  const result = await waitForPayment(() =>
+    paymentService.checkPaymentStatus({ localOrderId, razorpayOrderId })
+  );
+  if (result.state === "paid") {
+    clearPendingPayment({ localOrderId });
+    return { paid: true, order: result.order || {} };
+  }
+  if (result.state !== "pending") clearPendingPayment({ localOrderId });
+  const fallback = unsettledPaymentMessage(result, localOrderId);
+  const message =
+    result.state === "unknown" && verifyError ? userErrorMessage(verifyError, fallback) : fallback;
+  return { paid: false, state: result.state, message };
+}
+
+/**
+ * Open the one-click popup for a started order.
+ * onPaid(localOrderId) after the payment is confirmed; onError(message) for
+ * failures; onDismiss() when the shopper closes the popup; onConfirming() when
+ * Razorpay says paid but our confirmation is still on its way. `fallbackValue`
+ * is the purchase value reported if the server doesn't return the paid total.
+ * `source` ("cart" | "buyNow" | "product") says what to clear if the payment is
+ * recovered after a reload (see PendingPaymentWatcher).
+ */
+export function openMagicCheckout({
+  paymentData,
+  items,
+  fallbackValue = 0,
+  source = "product",
+  onPaid,
+  onError,
+  onDismiss,
+  onConfirming,
+}) {
   const localOrderId = paymentData.localOrderId;
   const rzOrderId = paymentData.razorpayOrderId || paymentData.razorpayOrder?.id;
   const keyId = paymentData.keyId;
@@ -82,6 +137,7 @@ export function openMagicCheckout({ paymentData, items, fallbackValue = 0, onPai
     return;
   }
   const copiedCoupon = readCopiedCoupon();
+  rememberPendingPayment({ localOrderId, razorpayOrderId: rzOrderId, source, items });
 
   const rzp = new window.Razorpay({
     key: keyId,
@@ -91,31 +147,34 @@ export function openMagicCheckout({ paymentData, items, fallbackValue = 0, onPai
     description: `Order #${String(localOrderId).slice(-8)}`,
     order_id: rzOrderId,
     handler: async (response) => {
-      try {
-        const verified = await paymentService.verifyMagicPayment({
-          razorpayOrderId: response.razorpay_order_id || rzOrderId,
-          razorpayPaymentId: response.razorpay_payment_id,
-          razorpaySignature: response.razorpay_signature,
-          localOrderId,
-        });
-        clearCopiedCoupon();
-        // Delivery and the coupon are added in the popup, so the paid total
-        // comes from the server.
-        const paidOrder = verified?.order || {};
-        stashPurchaseEvent({
-          transactionId: localOrderId,
-          value: Number(paidOrder.finalPrice) || fallbackValue,
-          items,
-          coupon: paidOrder.couponCode || "",
-        });
-        onPaid?.(localOrderId, verified);
-      } catch (verifyError) {
-        console.error("Verification failed:", verifyError);
-        onError?.(
-          "Payment verification failed. If your money was deducted, please contact support with Order ID: " +
-            localOrderId
-        );
+      const paidRzOrderId = response.razorpay_order_id || rzOrderId;
+      const outcome = await confirmCheckoutPayment({
+        localOrderId,
+        razorpayOrderId: paidRzOrderId,
+        onConfirming,
+        verify: () =>
+          paymentService.verifyMagicPayment({
+            razorpayOrderId: paidRzOrderId,
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpaySignature: response.razorpay_signature,
+            localOrderId,
+          }),
+      });
+      if (!outcome.paid) {
+        onError?.(outcome.message);
+        return;
       }
+      clearCopiedCoupon();
+      // Delivery and the coupon are added in the popup, so the paid total
+      // comes from the server.
+      const paidOrder = outcome.order;
+      stashPurchaseEvent({
+        transactionId: localOrderId,
+        value: Number(paidOrder.finalPrice) || fallbackValue,
+        items,
+        coupon: paidOrder.couponCode || "",
+      });
+      onPaid?.(localOrderId, { success: true, order: paidOrder });
     },
     prefill: {
       ...(paymentData.prefill || {}),
@@ -129,7 +188,8 @@ export function openMagicCheckout({ paymentData, items, fallbackValue = 0, onPai
     theme: { color: "#DF1721" },
     modal: {
       // Stock is not released here: UPI apps close the modal while payment is
-      // still completing. The 30-minute TTL drops unpaid holds.
+      // still completing. Unpaid holds lapse after STOCK_RESERVE_TTL_MINUTES
+      // (12); a payment that lands later is held again or refunded.
       ondismiss: () => onDismiss?.(),
     },
   });

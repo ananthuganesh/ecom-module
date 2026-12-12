@@ -5,6 +5,7 @@ from datetime import datetime
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from app.deps import CurrentUser
 from app.documents import Order, PaymentTransaction, User
@@ -18,6 +19,31 @@ from app.services.rate_limit import rate_limit_dependency
 from app.services.stock import apply_order_commitments, ensure_stock_for_payment
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
+
+# Razorpay states where the shopper has paid but the capture hasn't landed yet.
+AWAITING_CAPTURE = {"authorized"}
+REFUNDED_LIKE = {"refunded", "refund_pending", "partially_refunded"}
+
+
+def payment_pending_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=202,
+        content={
+            "success": False,
+            "pending": True,
+            "message": "Your payment is being confirmed. This usually takes a few seconds.",
+        },
+    )
+
+
+def payment_receipt(order: Order) -> dict:
+    """What the success page needs; addresses stay behind the account."""
+    return {
+        "_id": str(order.id),
+        "finalPrice": order.finalPrice,
+        "couponCode": order.couponCode,
+        "orderNumber": order.orderNumber,
+    }
 
 
 async def _get_razorpay_creds() -> tuple[str, str]:
@@ -184,19 +210,21 @@ async def _finalize_paid_order(order: Order, *, rz_payment_id: str, payment: dic
         raise HTTPException(status_code=409, detail=detail) from stock_exc
 
     col = Order.get_pymongo_collection()
+    paid_fields = {
+        "paymentStatus": "paid",
+        "razorpayPaymentId": rz_payment_id,
+        "transactionDetails.paymentStatus": "paid",
+        "updatedAt": datetime.utcnow(),
+    }
+    # A retry can open a newer Razorpay order; record the one actually paid.
+    if payment.get("order_id"):
+        paid_fields["razorpayOrderId"] = str(payment["order_id"])
     claim = await col.find_one_and_update(
         {
             "_id": order.id,
             "paymentStatus": {"$nin": ["paid", "refunded", "partially_refunded", "refund_pending"]},
         },
-        {
-            "$set": {
-                "paymentStatus": "paid",
-                "razorpayPaymentId": rz_payment_id,
-                "transactionDetails.paymentStatus": "paid",
-                "updatedAt": datetime.utcnow(),
-            }
-        },
+        {"$set": paid_fields},
     )
     if claim is None:
         refreshed = await Order.get(order.id)
@@ -473,8 +501,14 @@ async def verify_payment(
             return {"success": True, "order": remap_order(order), "duplicateRefunded": True}
         await apply_order_commitments(order)
         return {"success": True, "order": remap_order(order)}
+    if str(order.paymentStatus or "").lower() in REFUNDED_LIKE:
+        raise HTTPException(status_code=409, detail=_refund_message(order))
 
     pay_status = str(payment.get("status") or "").lower()
+    if pay_status in AWAITING_CAPTURE:
+        # Approved but not captured yet: not a failure. The page asks /status
+        # until the webhook (or /status itself) settles it.
+        return payment_pending_response()
     if pay_status != "captured":
         txn.status = "failed"
         txn.failureReason = f"Unexpected payment status: {pay_status}"
@@ -508,6 +542,120 @@ async def verify_payment(
 
     await _finalize_paid_order(order, rz_payment_id=rz_payment_id, payment=payment, user=user)
     return {"success": True, "order": remap_order(order)}
+
+
+_REFUND_COPY = {
+    "stock_unavailable_at_capture": "The item sold out before your payment came through",
+    "stock_commit_failed": "We couldn't reserve your item",
+    "magic_amount_mismatch": "The amount paid didn't match the order total",
+    "duplicate_payment_already_paid": "This order was already paid",
+    "duplicate_payment_race": "This order was already paid",
+}
+
+
+def _refund_message(order: Order) -> str:
+    details = order.transactionDetails or {}
+    reason = str(details.get("refundReason") or details.get("autoRefundReason") or "")
+    why = _REFUND_COPY.get(reason, "We couldn't complete this order")
+    if str(order.paymentStatus or "").lower() == "refund_pending":
+        return f"{why}. Your refund is being processed; our team will make sure it reaches you."
+    return f"{why}, so your payment has been refunded. It reaches your account in 5–7 working days."
+
+
+def _status_reply(order: Order) -> dict:
+    status = str(order.paymentStatus or "").lower()
+    if status == "paid":
+        return {"state": "paid", "order": payment_receipt(order)}
+    if status in REFUNDED_LIKE:
+        return {"state": "refunded", "message": _refund_message(order), "order": payment_receipt(order)}
+    return {"state": "pending", "order": payment_receipt(order)}
+
+
+async def settle_captured_payment(order: Order, txn: PaymentTransaction, payment: dict, rz_order_id: str) -> None:
+    """Mark a captured Razorpay payment paid on our side, as verify/webhook would.
+
+    Raises HTTPException when the payment can't be accepted (amount mismatch,
+    stock gone); those paths refund and record why on the order.
+    """
+    if not await _prepare_magic_payment(order, txn, payment, rz_order_id):
+        raise HTTPException(status_code=400, detail="Payment amount does not match the order. It is being refunded.")
+    amount = int(payment.get("amount") or 0)
+    if amount != int(txn.amountInPaise or 0):
+        txn.status = "failed"
+        txn.failureReason = f"Amount mismatch: razorpay={amount} txn={txn.amountInPaise}"
+        txn.updatedAt = datetime.utcnow()
+        await txn.save()
+        raise HTTPException(status_code=400, detail="Payment amount does not match order")
+    txn.status = "paid"
+    txn.razorpayPaymentId = str(payment.get("id") or "")
+    txn.updatedAt = datetime.utcnow()
+    await txn.save()
+    user = await User.get(order.customerId) if order.customerId else None
+    await _finalize_paid_order(order, rz_payment_id=str(payment.get("id") or ""), payment=payment, user=user)
+
+
+def _razorpay_order_payments(rz_order_id: str, key_id: str, key_secret: str) -> list[dict]:
+    import razorpay
+
+    res = razorpay.Client(auth=(key_id, key_secret)).order.payments(rz_order_id) or {}
+    items = res.get("items") if isinstance(res, dict) else None
+    return [p for p in (items or []) if isinstance(p, dict)]
+
+
+@router.post("/status")
+async def payment_status(
+    body: dict,
+    _: None = Depends(rate_limit_dependency("pay-status", limit=60)),
+):
+    """Where a checkout's payment stands, asking Razorpay directly.
+
+    The page calls this when verify failed, never ran (tab reloaded during a
+    UPI app switch), or said "pending". A captured payment the webhook hasn't
+    settled yet is settled here. No login: the local order id plus a Razorpay
+    order id opened for it are the proof, and the reply carries no address.
+    """
+    local_order_id = str(body.get("localOrderId") or body.get("orderId") or "")
+    rz_order_id = str(body.get("razorpayOrderId") or body.get("razorpay_order_id") or "")
+    if not ObjectId.is_valid(local_order_id) or not rz_order_id:
+        raise HTTPException(status_code=400, detail="localOrderId and razorpayOrderId required")
+    order = await Order.get(ObjectId(local_order_id))
+    txn = (
+        await PaymentTransaction.find_one(
+            PaymentTransaction.razorpayOrderId == rz_order_id, PaymentTransaction.orderId == order.id
+        )
+        if order
+        else None
+    )
+    if not order or not txn:
+        raise HTTPException(status_code=404, detail="Payment not found")
+
+    reply = _status_reply(order)
+    if reply["state"] != "pending":
+        return reply
+
+    key_id, key_secret = await _get_razorpay_creds()
+    try:
+        rz_payments = _razorpay_order_payments(rz_order_id, key_id, key_secret)
+    except Exception as exc:  # noqa: BLE001 — provider hiccup: the page asks again
+        print(f"[Payment] status: Razorpay lookup failed for {rz_order_id}: {exc}")
+        return reply
+
+    captured = next((p for p in rz_payments if str(p.get("status") or "").lower() == "captured"), None)
+    if captured is None:
+        if any(str(p.get("status") or "").lower() in AWAITING_CAPTURE for p in rz_payments):
+            reply["paymentSeen"] = True
+        return reply
+
+    try:
+        await settle_captured_payment(order, txn, captured, rz_order_id)
+    except HTTPException as exc:
+        print(f"[Payment] status: could not settle {captured.get('id')} for {order.id}: {exc.detail}")
+        refreshed = await Order.get(order.id) or order
+        settled = _status_reply(refreshed)
+        if settled["state"] == "pending":
+            return {"state": "failed", "message": str(exc.detail), "order": payment_receipt(refreshed)}
+        return settled
+    return _status_reply(await Order.get(order.id) or order)
 
 
 async def _order_from_webhook_payload(payload: dict) -> Order | None:

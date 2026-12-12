@@ -258,8 +258,11 @@ async def verify(
         raise HTTPException(status_code=400, detail="Missing payment verification fields")
 
     order = await Order.get(ObjectId(local_order_id))
-    if not order or not magic_checkout.is_magic_order(order) or order.razorpayOrderId != rz_order_id:
+    if not order or not magic_checkout.is_magic_order(order):
         raise HTTPException(status_code=400, detail="Payment does not match this order")
+    # Any Razorpay order opened for this checkout counts, not only the newest:
+    # reopening the popup can replace order.razorpayOrderId while a UPI payment
+    # on the earlier one is still completing.
     txn = await PaymentTransaction.find_one(
         PaymentTransaction.razorpayOrderId == rz_order_id, PaymentTransaction.orderId == order.id
     )
@@ -273,16 +276,15 @@ async def verify(
     if not hmac.compare_digest(expected, rz_signature):
         raise HTTPException(status_code=400, detail="Invalid payment signature")
 
-    def receipt(o: Order) -> dict:
-        # The caller holds a valid payment signature, but keep the reply to what
-        # the success page needs; addresses stay behind the account.
-        return {"_id": str(o.id), "finalPrice": o.finalPrice, "couponCode": o.couponCode, "orderNumber": o.orderNumber}
+    receipt = payments.payment_receipt
 
     if str(order.paymentStatus or "").lower() == "paid":
         if order.razorpayPaymentId and str(order.razorpayPaymentId) != rz_payment_id:
             await payments._auto_refund_razorpay_payment(rz_payment_id, reason="duplicate_payment_already_paid")
             return {"success": True, "order": receipt(order), "duplicateRefunded": True}
         return {"success": True, "order": receipt(order)}
+    if str(order.paymentStatus or "").lower() in payments.REFUNDED_LIKE:
+        raise HTTPException(status_code=409, detail=payments._refund_message(order))
 
     import razorpay
 
@@ -290,7 +292,10 @@ async def verify(
         payment = razorpay.Client(auth=(key_id, key_secret)).payment.fetch(rz_payment_id)
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Could not verify payment with provider") from exc
-    if str(payment.get("status") or "").lower() != "captured":
+    pay_status = str(payment.get("status") or "").lower()
+    if pay_status in payments.AWAITING_CAPTURE:
+        return payments.payment_pending_response()
+    if pay_status != "captured":
         raise HTTPException(status_code=400, detail="Payment not captured")
     if payment.get("order_id") and str(payment.get("order_id")) != rz_order_id:
         raise HTTPException(status_code=400, detail="Payment does not belong to this Razorpay order")
