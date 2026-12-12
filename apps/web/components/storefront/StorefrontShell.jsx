@@ -6,7 +6,7 @@ import Footer from "./Footer";
 import WhatsAppButton from "./WhatsAppButton";
 import "@/app/storefront.css";
 
-export default function StorefrontShell({ children }) {
+export default function StorefrontShell({ children, policyLinks = null }) {
   const pathname = usePathname();
 
   const skipLink = (
@@ -42,7 +42,7 @@ export default function StorefrontShell({ children }) {
       <main id="main-content" className="flex-grow">
         {children}
       </main>
-      <Footer />
+      <Footer policyLinks={policyLinks} />
       <WhatsAppButton />
     </div>
   );

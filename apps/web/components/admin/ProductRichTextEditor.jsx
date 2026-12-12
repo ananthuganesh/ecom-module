@@ -12,6 +12,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  ExternalLink as LinkIcon,
   Italic,
   List,
   ListOrdered,
@@ -54,15 +55,43 @@ function ToolbarButton({ active, disabled, onClick, label, children }) {
   );
 }
 
+function promptForLink(editor) {
+  const current = editor.getAttributes("link").href || "";
+  const input = window.prompt("Link URL (https://…, /page, mailto: or tel:)", current);
+  if (input === null) return;
+  const href = input.trim();
+  if (!href) {
+    editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    return;
+  }
+  if (!/^(https?:\/\/|mailto:|tel:|\/(?!\/))/i.test(href)) {
+    window.alert("Use a link starting with https://, /, mailto: or tel:");
+    return;
+  }
+  editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+}
+
+/**
+ * Rich text for admin-authored HTML (the API sanitises it again on save).
+ * Product descriptions use the defaults; policy pages turn on headings and links.
+ */
 export default function ProductRichTextEditor({
   value = "",
   onChange,
   placeholder = "Describe this product",
+  headingLevels = [1, 2, 3],
+  showHeadings = false,
+  showLinks = false,
+  minHeightClass = "min-h-[9rem]",
 }) {
+  const levelsKey = headingLevels.join(",");
   const extensions = useMemo(
     () => [
       StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
+        heading: { levels: levelsKey.split(",").map(Number) },
+        // StarterKit v3 bundles these; they are added (configured) below.
+        link: false,
+        underline: false,
       }),
       Underline,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
@@ -72,7 +101,7 @@ export default function ProductRichTextEditor({
       }),
       Placeholder.configure({ placeholder }),
     ],
-    [placeholder]
+    [placeholder, levelsKey]
   );
 
   const editor = useEditor({
@@ -82,7 +111,7 @@ export default function ProductRichTextEditor({
     editorProps: {
       attributes: {
         class:
-          "admin-rte-content min-h-[9rem] px-3 py-2 text-[13px] leading-5 text-(--p-color-text) outline-none focus:outline-none",
+          `admin-rte-content ${minHeightClass} px-3 py-2 text-[13px] leading-5 text-(--p-color-text) outline-none focus:outline-none`,
       },
     },
     onUpdate: ({ editor: ed }) => {
@@ -111,6 +140,21 @@ export default function ProductRichTextEditor({
   return (
     <div className="admin-rte overflow-hidden rounded-lg border border-(--p-color-border) bg-white">
       <div className="flex flex-wrap items-center gap-0.5 border-b border-(--p-color-border) bg-(--p-color-bg-surface-secondary) px-1.5 py-1">
+        {showHeadings ? (
+          <>
+            {headingLevels.map((level) => (
+              <ToolbarButton
+                key={level}
+                label={`Heading ${level}`}
+                active={editor.isActive("heading", { level })}
+                onClick={() => editor.chain().focus().toggleHeading({ level }).run()}
+              >
+                <span className="text-[11px] font-semibold">H{level}</span>
+              </ToolbarButton>
+            ))}
+            <span className="mx-1 h-4 w-px bg-(--p-color-button-bg-fill)" />
+          </>
+        ) : null}
         <ToolbarButton
           label="Bold"
           active={editor.isActive("bold")}
@@ -173,6 +217,18 @@ export default function ProductRichTextEditor({
         >
           <ListOrdered className="h-3.5 w-3.5" />
         </ToolbarButton>
+        {showLinks ? (
+          <>
+            <span className="mx-1 h-4 w-px bg-(--p-color-button-bg-fill)" />
+            <ToolbarButton
+              label={editor.isActive("link") ? "Edit link" : "Add link"}
+              active={editor.isActive("link")}
+              onClick={() => promptForLink(editor)}
+            >
+              <LinkIcon className="h-3.5 w-3.5" />
+            </ToolbarButton>
+          </>
+        ) : null}
       </div>
 
       <EditorContent editor={editor} />

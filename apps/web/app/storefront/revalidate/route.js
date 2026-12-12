@@ -2,6 +2,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getInternalApiBase } from "@/lib/siteUrl";
 import { OFFERS_CACHE_TAG } from "@/lib/fetchProductOffers";
+import { POLICY_CACHE_TAG } from "@/lib/policyPages";
 
 /**
  * Bust storefront ISR cache after admin edits (products, hero banners).
@@ -34,6 +35,8 @@ export async function POST(request) {
   revalidateTag("store-filters");
   // Hero banners edited under Store Theme.
   revalidateTag("store-theme");
+  // Policy pages and footer links, edited under Settings → Policies.
+  revalidateTag(POLICY_CACHE_TAG, { expire: 0 });
   // Product-page "Active offers", after discount edits. Expire now: a disabled
   // discount must not keep showing while the cache refreshes.
   revalidateTag(OFFERS_CACHE_TAG, { expire: 0 });

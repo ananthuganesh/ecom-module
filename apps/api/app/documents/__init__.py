@@ -1019,6 +1019,30 @@ class MediaAsset(Document):
         indexes = [IndexModel([("folder", 1), ("name", 1)])]
 
 
+class PolicyPage(Document):
+    """A policy or info page edited in admin (Settings → Policies).
+
+    The built-in pages (privacy, terms, returns) are served from shipped
+    defaults until an admin saves them; see services/policy_pages.py.
+    """
+
+    model_config = ConfigDict(populate_by_name=True, arbitrary_types_allowed=True, extra="ignore")
+
+    slug: Indexed(str, unique=True)  # type: ignore[valid-type]
+    title: str
+    # Sanitised HTML (services/html_sanitize allowlist).
+    body: str = ""
+    metaDescription: str = ""
+    showInFooter: bool = True
+    published: bool = True
+    position: int = 0
+    createdAt: datetime = Field(default_factory=datetime.utcnow)
+    updatedAt: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "policy_pages"
+
+
 ALL_DOCUMENTS = [
     User,
     LoginOtp,
@@ -1033,6 +1057,7 @@ ALL_DOCUMENTS = [
     StockMovement,
     AbandonedCheckout,
     Setting,
+    PolicyPage,
     PaymentTransaction,
     TaxClass,
     Supplier,

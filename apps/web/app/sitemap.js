@@ -1,5 +1,7 @@
 import { absoluteUrl, getInternalApiBase, getSiteUrl } from "@/lib/siteUrl";
 import { fetchStoreCollections } from "@/lib/fetchProducts";
+import { fetchPolicyLinks } from "@/lib/fetchPolicyPages";
+import { BUILT_IN_POLICY_LINKS, isSafePolicyPath } from "@/lib/policyPages";
 
 export const revalidate = 3600;
 
@@ -59,15 +61,23 @@ export default async function sitemap() {
     { path: "/collections/all", changefreq: "daily", priority: 0.9 },
     { path: "/about", changefreq: "monthly", priority: 0.4 },
     { path: "/contact", changefreq: "monthly", priority: 0.4 },
-    { path: "/privacy-policy", changefreq: "yearly", priority: 0.2 },
-    { path: "/terms-and-conditions", changefreq: "yearly", priority: 0.2 },
-    { path: "/return-refund", changefreq: "yearly", priority: 0.3 },
   ].map((row) => ({
     url: absoluteUrl(row.path || "/"),
     lastModified: now,
     changeFrequency: row.changefreq,
     priority: row.priority,
   }));
+
+  // Built-in and admin-added policy pages (Settings → Policies).
+  const policies = (await fetchPolicyLinks()) || BUILT_IN_POLICY_LINKS;
+  const policyRoutes = policies
+    .filter((p) => isSafePolicyPath(p?.path))
+    .map((p) => ({
+      url: absoluteUrl(p.path),
+      lastModified: parseDate(p.updatedAt) || now,
+      changeFrequency: "yearly",
+      priority: 0.2,
+    }));
 
   const collections = await fetchStoreCollections({ revalidate: 3600 });
   const collectionRoutes = collections
@@ -99,5 +109,5 @@ export default async function sitemap() {
     });
   }
 
-  return [...staticRoutes, ...collectionRoutes, ...productRoutes];
+  return [...staticRoutes, ...policyRoutes, ...collectionRoutes, ...productRoutes];
 }

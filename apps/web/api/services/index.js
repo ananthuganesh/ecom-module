@@ -34,4 +34,5 @@ export {
   adminReturnsService,
   adminReviewsService,
   adminStoreThemeService,
+  adminPolicyService,
 } from "./admin/index.js";

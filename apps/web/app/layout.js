@@ -9,6 +9,7 @@ import CustomerSessionSync from "@/components/CustomerSessionSync";
 import PendingPaymentWatcher from "@/components/PendingPaymentWatcher";
 import AttributionCapture from "@/components/AttributionCapture";
 import StorefrontShell from "@/components/storefront/StorefrontShell";
+import { fetchPolicyLinks } from "@/lib/fetchPolicyPages";
 import { HERO_OG_IMAGE } from "@/components/storefront/heroSlides";
 
 /* Preset b3ZNhPpghM: Inter (sans) + Geist (heading) */
@@ -74,7 +75,9 @@ function resolveGtmId() {
   return (process.env.NEXT_PUBLIC_GTM_ID || process.env.GTM_ID || "").trim();
 }
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  // Footer "Policies" links, edited under Admin → Settings → Policies.
+  const policyLinks = await fetchPolicyLinks();
   const gtmId = resolveGtmId();
   // Same id the API sends Conversions API events to. The pixel must not also
   // be loaded by a GTM tag, or every event is counted twice.
@@ -111,7 +114,7 @@ export default function RootLayout({ children }) {
         <CustomerSessionSync />
         <PendingPaymentWatcher />
         <AttributionCapture />
-        <StorefrontShell>{children}</StorefrontShell>
+        <StorefrontShell policyLinks={policyLinks}>{children}</StorefrontShell>
       </body>
     </html>
   );

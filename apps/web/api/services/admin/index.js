@@ -16,3 +16,4 @@ export { adminMediaService } from "./mediaService.js";
 export { adminReturnsService } from "./returnsService.js";
 export { adminReviewsService } from "./reviewsService.js";
 export { adminStoreThemeService } from "./storeThemeService.js";
+export { adminPolicyService } from "./policyService.js";

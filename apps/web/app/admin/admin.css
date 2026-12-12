@@ -1060,6 +1060,19 @@ body:has([data-admin-frame]) {
   padding-left: 1.25rem;
 }
 
+/* Tailwind's preflight drops list markers; show them as the storefront does. */
+[data-admin-shell] .admin-rte .ProseMirror ul {
+  list-style: disc;
+}
+
+[data-admin-shell] .admin-rte .ProseMirror ol {
+  list-style: decimal;
+}
+
+[data-admin-shell] .admin-rte .ProseMirror li > p {
+  margin: 0;
+}
+
 [data-admin-shell] .admin-rte .ProseMirror a {
   color: var(--p-color-text-link);
   text-decoration: underline;

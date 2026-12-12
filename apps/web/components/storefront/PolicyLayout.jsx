@@ -2,6 +2,7 @@ import Link from "next/link";
 
 /**
  * Document-style policy layout — title, update date, and content body.
+ * Content comes from Admin → Settings → Policies (PolicyPageView).
  */
 export default function PolicyLayout({
   title,
@@ -51,7 +52,8 @@ export default function PolicyLayout({
         .policy-prose h2:first-child {
           margin-top: 0;
         }
-        .policy-prose h3 {
+        .policy-prose h3,
+        .policy-prose h4 {
           scroll-margin-top: 6rem;
           margin: 1.5rem 0 0.65rem;
           font-size: 1rem;
@@ -65,10 +67,19 @@ export default function PolicyLayout({
           line-height: 1.75;
           color: #4b5563;
         }
-        .policy-prose ul {
+        .policy-prose ul,
+        .policy-prose ol {
           margin: 0 0 1.25rem;
           padding-left: 1.25rem;
           list-style: disc;
+        }
+        .policy-prose ol {
+          list-style: decimal;
+        }
+        .policy-prose blockquote {
+          margin: 0 0 1rem;
+          border-left: 3px solid #e5e7eb;
+          padding-left: 1rem;
         }
         .policy-prose li {
           margin: 0.4rem 0;
@@ -90,27 +101,5 @@ export default function PolicyLayout({
         }
       `}</style>
     </main>
-  );
-}
-
-export function PolicySection({ id, number, title, children }) {
-  return (
-    <section id={id}>
-      <h2>
-        {number}. {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-export function PolicySubSection({ id, number, title, children }) {
-  return (
-    <div id={id}>
-      <h3>
-        {number}. {title}
-      </h3>
-      {children}
-    </div>
   );
 }

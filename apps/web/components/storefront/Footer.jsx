@@ -10,6 +10,7 @@ import {
   STORE_PHONE_TEL,
   whatsappChatUrl,
 } from "@/lib/storeContact";
+import { footerPolicyLinks } from "@/lib/policyPages";
 
 const FOOTER_INK = "rgb(243, 241, 236)";
 const FOOTER_BG = "#121212";
@@ -33,7 +34,7 @@ const SOCIAL_LINKS = [
   { href: whatsappChatUrl(), icon: "/social/whatsapp.png", label: "WhatsApp" },
 ];
 
-const Footer = () => {
+const Footer = ({ policyLinks = null }) => {
   return (
     <footer id={FOOTER_ID} className="w-full font-[family-name:var(--font-archivo-narrow)]" style={{ color: FOOTER_INK, backgroundColor: FOOTER_BG }}>
       <div className="w-full px-4 lg:px-8 pt-14 pb-10">
@@ -140,21 +141,13 @@ const Footer = () => {
               Policies
             </p>
             <ul className="flex flex-col gap-2">
-              <li>
-                <Link href="/privacy-policy" className={FOOTER_LINK}>
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms-and-conditions" className={FOOTER_LINK}>
-                  Terms and Condition
-                </Link>
-              </li>
-              <li>
-                <Link href="/return-refund" className={FOOTER_LINK}>
-                  Returns &amp; Shipping
-                </Link>
-              </li>
+              {footerPolicyLinks(policyLinks).map((link) => (
+                <li key={link.path}>
+                  <Link href={link.path} className={FOOTER_LINK}>
+                    {link.title}
+                  </Link>
+                </li>
+              ))}
             </ul>
             <ul className="mt-2 flex flex-wrap items-center gap-2" aria-label="Payment methods we accept">
               {PAYMENT_ICONS.map((icon) => (
