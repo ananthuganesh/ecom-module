@@ -82,6 +82,10 @@ class Settings(BaseSettings):
     # Set while testing to see events under Events Manager → Test events.
     meta_capi_test_event_code: str = ""
     meta_graph_version: str = "v23.0"
+    # Catalog ads: products are pushed here as they change (services/meta_catalog).
+    # The token needs catalog_management; empty falls back to the CAPI token.
+    meta_catalog_id: str = ""
+    meta_catalog_access_token: str = ""
     # Emailed OTP after the admin password. Only turn off in an emergency
     # (e.g. email delivery is down and nobody can get into the admin).
     admin_login_otp: bool = True

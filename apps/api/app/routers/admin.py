@@ -1053,7 +1053,11 @@ async def admin_delete_product(product_id: str, _: AdminUser):
     product = await resolve_product(product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+    from app.services import meta_catalog
+
     await product.delete()
+    # Take it out of catalog ads on the next sync tick, not the next full pass.
+    await meta_catalog.mark_dirty(str(product.id))
     return {"message": "Product removed"}
 
 

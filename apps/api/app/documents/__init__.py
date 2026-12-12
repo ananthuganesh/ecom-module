@@ -1043,6 +1043,27 @@ class PolicyPage(Document):
         name = "policy_pages"
 
 
+class MetaCatalogItem(Document):
+    """What the Meta catalog holds for one item, so only changes are pushed (services/meta_catalog)."""
+
+    retailerId: str  # the item id in Meta: product code, else Mongo id
+    productId: str  # Mongo id of the product
+    hash: Optional[str] = None  # of the fields last accepted by Meta
+    live: bool = False
+    dirty: bool = False  # push again on the next tick (failed call, product deleted)
+    error: Optional[str] = None
+    syncedAt: Optional[datetime] = None
+    updatedAt: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "meta_catalog_items"
+        indexes = [
+            IndexModel([("retailerId", 1)], unique=True),
+            IndexModel([("productId", 1)]),
+            IndexModel([("dirty", 1)]),
+        ]
+
+
 ALL_DOCUMENTS = [
     User,
     LoginOtp,
@@ -1074,4 +1095,5 @@ ALL_DOCUMENTS = [
     ReturnRequest,
     StockAlert,
     Review,
+    MetaCatalogItem,
 ]

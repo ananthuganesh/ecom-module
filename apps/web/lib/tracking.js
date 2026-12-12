@@ -44,6 +44,8 @@ export function toTrackingItem(raw, qty = 1) {
   const price = Number(raw.price ?? raw.pricing?.sellingPrice ?? 0);
   const quantity = Math.max(1, Number(raw.quantity ?? raw.qty ?? qty) || 1);
   const item = {
+    // The Meta catalog item id (meta_catalog.catalog_id in the API): the product
+    // code, else the Mongo id. Pixel content_ids must match it for catalog ads.
     item_id: String(raw.item_id || raw.productId || raw._id || raw.id || ""),
     item_name: String(raw.item_name || raw.productName || raw.name || "Product"),
     price,

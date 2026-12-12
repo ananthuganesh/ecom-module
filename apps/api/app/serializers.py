@@ -161,6 +161,8 @@ def remap_order(
                 "color": it.color,
                 "size": it.size or "",
                 "product": pid,
+                # The id the Pixel reports, so it matches the Meta catalog item.
+                "productCode": (product.productId or pid) if product else pid,
             }
         )
         item = _jsonify(it.model_dump(mode="python"))

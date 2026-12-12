@@ -12,7 +12,7 @@ from pymongo.errors import ConnectionFailure
 
 from app.config import get_settings
 from app.db import close_db, init_db
-from app.routers import abandoned, admin, collections, contact, coupons, erp, magic_checkout, media, orders, payments, policies, products, returns, reviews, shipping, stock_admin, store_theme, tracking, users
+from app.routers import abandoned, admin, collections, contact, coupons, erp, feeds, magic_checkout, media, orders, payments, policies, products, returns, reviews, shipping, stock_admin, store_theme, tracking, users
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,9 @@ async def lifespan(_: FastAPI):
     from app.services.sale_pricing import sale_sweep_loop
 
     sale_task = asyncio.create_task(sale_sweep_loop(stop_event))
+    from app.services.meta_catalog import meta_catalog_sync_loop
+
+    meta_catalog_task = asyncio.create_task(meta_catalog_sync_loop(stop_event))
     try:
         yield
     finally:
@@ -79,7 +82,16 @@ async def lifespan(_: FastAPI):
         monthly_report_task.cancel()
         stock_alert_task.cancel()
         sale_task.cancel()
-        for task in (abandoned_task, stock_task, dtdc_sync_task, monthly_report_task, stock_alert_task, sale_task):
+        meta_catalog_task.cancel()
+        for task in (
+            abandoned_task,
+            stock_task,
+            dtdc_sync_task,
+            monthly_report_task,
+            stock_alert_task,
+            sale_task,
+            meta_catalog_task,
+        ):
             try:
                 await task
             except asyncio.CancelledError:
@@ -181,6 +193,8 @@ def create_app(*, with_lifespan: bool = True) -> FastAPI:
     app.include_router(policies.router)
     app.include_router(policies.admin_router)
     app.include_router(tracking.router)
+    app.include_router(feeds.router)
+    app.include_router(feeds.admin_router)
 
     upload_root = Path(__file__).resolve().parent.parent / "uploads"
     upload_root.mkdir(parents=True, exist_ok=True)

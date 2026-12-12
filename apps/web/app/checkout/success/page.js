@@ -31,6 +31,8 @@ function SuccessContent() {
         if (!order) return;
         const items = (order.orderItems || order.items || []).map((i) => ({
           _id: i.product || i.productId || i._id,
+          // Same id as the Meta catalog and the cart's tracking events.
+          item_id: i.productCode || undefined,
           productName: i.name || i.productName,
           price: i.price,
           qty: i.qty || i.quantity || 1,

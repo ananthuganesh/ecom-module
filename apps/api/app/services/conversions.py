@@ -129,20 +129,26 @@ async def _items(order: Order) -> list[dict[str, Any]]:
         product_id = str(getattr(line, "productId", "") or "")
         name = getattr(line, "productName", None) or ""
         category = ""
-        if product_id and not name:
+        # content_ids must be the id the Meta catalog uses, which is the product
+        # code where there is one: see meta_catalog.catalog_id.
+        item_id = product_id
+        if product_id:
             try:
                 from bson import ObjectId
+
+                from app.services.meta_catalog import catalog_id
 
                 if ObjectId.is_valid(product_id):
                     product = await Product.get(ObjectId(product_id))
                     if product:
-                        name = product.productName or ""
+                        item_id = catalog_id(product)
+                        name = name or product.productName or ""
                         category = str(product.category or "")
             except Exception:  # noqa: BLE001
                 pass
         out.append(
             {
-                "item_id": product_id or name or "item",
+                "item_id": item_id or name or "item",
                 "item_name": name or "Item",
                 "item_variant": getattr(line, "size", "") or None,
                 "item_category": category or None,

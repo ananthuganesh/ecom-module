@@ -1040,7 +1040,14 @@ async def get_order(order_id: str, user: CurrentUser):
         raise HTTPException(status_code=404, detail="Order not found")
     if not _is_owner(order, user):
         raise HTTPException(status_code=403, detail="Not authorized to view this order")
-    return remap_order(order)
+    # Products give each line its catalog code, which the success page reports to Meta.
+    product_ids = [
+        ObjectId(str(it.productId))
+        for it in order.items or []
+        if it.productId and ObjectId.is_valid(str(it.productId))
+    ]
+    products = await Product.find({"_id": {"$in": product_ids}}).to_list() if product_ids else []
+    return remap_order(order, product_map={str(p.id): p for p in products})
 
 
 @router.put("/{order_id}/shipping-address")
